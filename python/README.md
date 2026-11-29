@@ -103,27 +103,33 @@ Use `WeftASGIMiddleware`. `weft_require_payment`, `weft_flask_require_payment`, 
 `create_auth_headers` must be synchronous. x402 reads those headers on a sync call.
 
 Pass options as keyword arguments. Starlette and FastAPI give them to the
-class through `add_middleware`:
+class through `add_middleware`. Each network needs a scheme server; the EVM
+`exact` scheme comes with `pip install "x402[evm]"`:
 
 ```python
 from starlette.applications import Starlette
+from x402.mechanisms.evm.exact import ExactEvmServerScheme
 from weft_sdk.facilitator import WeftASGIMiddleware
+
+NETWORK = "eip155:84532"  # Base Sepolia
 
 app = Starlette()
 app.add_middleware(
     WeftASGIMiddleware,
     routes={
         "GET /v1/search": {
-            "accepts": {"scheme": "exact", "network": "eip155:8453", "payTo": "0x...", "price": "$0.01"},
+            "accepts": {"scheme": "exact", "network": NETWORK, "payTo": "0x...", "price": "$0.01"},
         }
     },
+    schemes=[{"network": NETWORK, "server": ExactEvmServerScheme()}],
     api_key="wk_live_...",
     name="Acme Pricing API",
     type="api",
 )
 ```
 
-`weft_payment_middleware(app, routes, ...)` takes the same keywords. The
+`weft_payment_middleware(app, routes, ...)` takes the same keywords, including
+`routes_config=`. The
 `config` Mapping (`WeftASGIMiddleware(app, routes, {"apiKey": ...})`) still
 works but is deprecated and gives a `DeprecationWarning`. An option given both
 as a keyword and in `config` is a `TypeError`.

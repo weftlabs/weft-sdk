@@ -11,7 +11,7 @@ import json
 import threading
 import time
 import warnings
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, MutableMapping, Sequence
 from typing import Any, cast
 from urllib.parse import parse_qs
 
@@ -40,8 +40,8 @@ from .settlement import (
 from .warn import console_warn
 
 FACILITATOR_SYNC_RETRY_FLOOR_S = 30.0
-Scope = dict[str, Any]
-Message = dict[str, Any]
+Scope = MutableMapping[str, Any]
+Message = MutableMapping[str, Any]
 Receive = Callable[[], Awaitable[Message]]
 Send = Callable[[Message], Awaitable[None]]
 ASGIApp = Callable[[Scope, Receive, Send], Awaitable[None]]
@@ -648,9 +648,10 @@ class WeftASGIMiddleware:
 
 def weft_payment_middleware(
     app: ASGIApp,
-    routes: Mapping[str, Any],
+    routes: Mapping[str, Any] | None = None,
     config: Mapping[str, Any] | None = None,
     *,
+    routes_config: Mapping[str, Any] | None = None,
     api_key: str | None = None,
     facilitator: WeftFacilitatorConfig | None = None,
     schemes: Sequence[Any] | None = None,
@@ -675,6 +676,7 @@ def weft_payment_middleware(
         app,
         routes,
         config,
+        routes_config=routes_config,
         api_key=api_key,
         facilitator=facilitator,
         schemes=schemes,

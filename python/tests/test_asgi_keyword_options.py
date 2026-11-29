@@ -73,6 +73,9 @@ def _starlette(url: str) -> Any:
 BUILDERS: dict[str, Callable[[str], Any]] = {
     "legacy config": lambda url: WeftASGIMiddleware(_app(200, []), ROUTES, _legacy_config(url)),
     "class keywords": lambda url: WeftASGIMiddleware(_app(200, []), ROUTES, **_keywords(url)),
+    "factory routes_config": lambda url: weft_payment_middleware(
+        _app(200, []), routes_config=ROUTES, **_keywords(url)
+    ),
     "factory keywords": lambda url: weft_payment_middleware(
         _app(200, []), ROUTES, **_keywords(url)
     ),
@@ -168,6 +171,9 @@ def test_only_the_config_mapping_is_deprecated() -> None:
         warnings.simplefilter("error", DeprecationWarning)
         WeftASGIMiddleware(_app(200, []), ROUTES, sync_facilitator_on_start=False)
         WeftASGIMiddleware(_app(200, []), routes_config=ROUTES, sync_facilitator_on_start=False)
+        weft_payment_middleware(
+            _app(200, []), routes_config=ROUTES, sync_facilitator_on_start=False
+        )
         weft_payment_middleware(_app(200, []), ROUTES, sync_facilitator_on_start=False)
     with pytest.warns(DeprecationWarning, match="config Mapping is deprecated"):
         WeftASGIMiddleware(_app(200, []), ROUTES, {"syncFacilitatorOnStart": False})
