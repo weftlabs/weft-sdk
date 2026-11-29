@@ -90,6 +90,9 @@ jobs:
   publish:
     needs: build
     if: startsWith(github.ref, 'refs/tags/v')
+    # Protected environment: tag-only deployment policy. Registry trusted
+    # publishers are bound to it, so OIDC from any other job cannot publish.
+    environment: release
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # id-token: write is required for npm provenance (Sigstore via GitHub

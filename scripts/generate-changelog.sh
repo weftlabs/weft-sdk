@@ -35,7 +35,8 @@ CURRENT_SPEC="${ROOT_DIR}/${SPEC_PATH}"
 
 BASE_REF="${1:-origin/main}"
 OUTPUT_FILE="${2:-${ROOT_DIR}/.release-candidates/CHANGELOG.md}"
-OASDIFF_VERSION="${OASDIFF_VERSION:-1.18.4}"
+# Pinned with SHA-256 below; bump both together from the release checksums.txt.
+OASDIFF_VERSION="1.18.4"
 
 if [ ! -f "$CURRENT_SPEC" ]; then
   echo "::error::Current spec not found at ${CURRENT_SPEC}" >&2
@@ -57,11 +58,23 @@ if [ -z "$OASDIFF_BIN" ]; then
   echo "oasdiff not on PATH — installing v${OASDIFF_VERSION} into a temp dir..." >&2
   INSTALL_DIR="$(mktemp -d)"
   trap 'rm -rf "$INSTALL_DIR"' EXIT
-  if ! curl -fsSL https://raw.githubusercontent.com/oasdiff/oasdiff/main/install.sh \
-        | BINDIR="$INSTALL_DIR" sh >&2; then
-    echo "::error::Failed to install oasdiff. Install it manually or run the oasdiff GitHub Action." >&2
+  case "$(uname -s)_$(uname -m)" in
+    Linux_x86_64) OASDIFF_ASSET=linux_amd64 OASDIFF_SHA256=ad148d8781e06276c3003b00b86bc87f4d57e6e9f912b05ac982b9731565b309 ;;
+    Linux_aarch64 | Linux_arm64) OASDIFF_ASSET=linux_arm64 OASDIFF_SHA256=6e5c2f50d96591b773e9ef9d9c5a7e0f168c3040bbacd6fb33f85405894c9de7 ;;
+    Darwin_*) OASDIFF_ASSET=darwin_all OASDIFF_SHA256=ef4b436a1438267cdc289019224bc63bc22523c0c8f17605e53a153b7199496a ;;
+    *) echo "::error::No pinned oasdiff build for $(uname -s)/$(uname -m). Install oasdiff manually." >&2; exit 1 ;;
+  esac
+  OASDIFF_TARBALL="${INSTALL_DIR}/oasdiff.tar.gz"
+  if ! curl -fsSL -o "$OASDIFF_TARBALL" \
+        "https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/oasdiff_${OASDIFF_VERSION}_${OASDIFF_ASSET}.tar.gz"; then
+    echo "::error::Failed to download oasdiff. Install it manually or run the oasdiff GitHub Action." >&2
     exit 1
   fi
+  if ! echo "${OASDIFF_SHA256}  ${OASDIFF_TARBALL}" | shasum -a 256 -c - >&2; then
+    echo "::error::oasdiff download does not match the pinned SHA-256. Refusing to run it." >&2
+    exit 1
+  fi
+  tar -xzf "$OASDIFF_TARBALL" -C "$INSTALL_DIR" oasdiff
   OASDIFF_BIN="${INSTALL_DIR}/oasdiff"
 fi
 echo "Using oasdiff: $("$OASDIFF_BIN" --version 2>&1)" >&2
