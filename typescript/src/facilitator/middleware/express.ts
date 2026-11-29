@@ -172,6 +172,13 @@ export interface WeftExpressMiddlewareConfig extends WeftProductDeclaration {
   resumeVerifiedPayment?: ResumeVerifiedPayment;
 }
 
+function isQueryValue(value: unknown): value is string | string[] {
+  return (
+    typeof value === "string" ||
+    (Array.isArray(value) && value.every((item) => typeof item === "string"))
+  );
+}
+
 class ExpressAdapter implements HTTPAdapter {
   constructor(private req: ExpressRequest) {}
 
@@ -201,15 +208,20 @@ class ExpressAdapter implements HTTPAdapter {
     return this.getHeader("User-Agent") || "";
   }
 
-  // Pass-through, as before the `query` type was widened: a nested value
-  // from the "extended" or a custom query parser reaches Core as it is,
-  // even though `HTTPAdapter` declares only strings and string arrays.
+  // `HTTPAdapter` declares only strings and string arrays. A nested value
+  // from the "extended" or a custom query parser is left out, so Core and
+  // seller callbacks never see a value typed as something it is not.
   getQueryParams(): Record<string, string | string[]> {
-    return this.req.query as Record<string, string | string[]>;
+    const params: Record<string, string | string[]> = {};
+    for (const [name, value] of Object.entries(this.req.query)) {
+      if (isQueryValue(value)) params[name] = value;
+    }
+    return params;
   }
 
   getQueryParam(name: string): string | string[] | undefined {
-    return this.req.query[name] as string | string[] | undefined;
+    const value = this.req.query[name];
+    return isQueryValue(value) ? value : undefined;
   }
 
   getBody(): unknown {
