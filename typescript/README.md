@@ -377,6 +377,18 @@ Both blocks are the shipped `examples/charge-api.mjs` and
 if they drift. The root artifact test runs both from the packed package against
 a stub facilitator.
 
+### Query values that callbacks see (Express)
+
+Callbacks that read the query through the request context (dynamic route
+extensions, dynamic prices, `resumeVerifiedPayment`) get only string and
+string-array values. Express 4 uses the `"extended"` query parser by default,
+and it can give nested objects, for example from `?filter[price][lte]=5`. The
+Express middleware leaves those values out, and also numbers or other
+non-string values that a custom `query parser` returns. Read
+`req.query` in your own route handler if you need them. When the query has no
+such value, `getQueryParams()` returns Express's own query object; otherwise
+it returns a filtered copy.
+
 ### What the facilitator does per paid request
 
 The middleware calls the facilitator twice. `/verify` checks the buyer's

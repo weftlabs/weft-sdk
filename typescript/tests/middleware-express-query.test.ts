@@ -69,8 +69,12 @@ afterEach(() => {
 });
 
 async function seenQuery(
-  queryParser: "extended" | ((raw: string) => Record<string, unknown>),
+  queryParser:
+    | "simple"
+    | "extended"
+    | ((raw: string) => Record<string, unknown>),
   search: string,
+  inspect?: (adapter: HTTPRequestContext["adapter"]) => void,
 ): Promise<SeenQuery> {
   let seen: SeenQuery | undefined;
   const routes = {
@@ -84,6 +88,7 @@ async function seenQuery(
       // A seller callback that reads the query through the adapter.
       extensions: {
         "acme.query": (context: HTTPRequestContext) => {
+          inspect?.(context.adapter);
           seen = {
             params: context.adapter.getQueryParams?.() ?? {},
             filter: context.adapter.getQueryParam?.("filter"),
@@ -143,5 +148,48 @@ describe("Express query values reaching Core", () => {
     );
     expect(seen.params).toEqual({ q: "coffee", tag: ["a", "b"] });
     expect(seen.filter).toBeUndefined();
+  });
+
+  it("keeps a valid string parameter named __proto__", async () => {
+    const simple = await seenQuery("simple", "__proto__=x&q=coffee");
+    expect(Object.hasOwn(simple.params, "__proto__")).toBe(true);
+    expect(simple.params["__proto__"]).toBe("x");
+
+    // A custom parser with a nested value takes the filtered-copy path.
+    const filtered = await seenQuery(
+      () => JSON.parse('{"__proto__":"x","q":"coffee","n":{"a":"1"}}'),
+      "ignored=1",
+    );
+    expect(Object.hasOwn(filtered.params, "__proto__")).toBe(true);
+    expect(filtered.params["__proto__"]).toBe("x");
+    expect(filtered.params).not.toHaveProperty("n");
+  });
+
+  it("returns a flat query as the same object, so changes are seen", async () => {
+    // Express 5 parses `req.query` on each read; a parser that returns one
+    // stable object is the case where identity matters.
+    const stable = { q: "coffee" };
+    let changed: string | string[] | undefined;
+    await seenQuery(() => stable, "q=coffee", (adapter) => {
+      const params = adapter.getQueryParams?.() ?? {};
+      params.q = "tea";
+      changed = adapter.getQueryParam?.("q");
+    });
+    expect(changed).toBe("tea");
+  });
+
+  it("leaves out an array with holes and checks single reads", async () => {
+    let mixed: string | string[] | undefined = "not read";
+    const seen = await seenQuery(
+      // eslint-disable-next-line no-sparse-arrays
+      () => ({ q: "coffee", tag: ["a", , "b"], mixed: ["a", { id: "1" }] }),
+      "ignored=1",
+      (adapter) => {
+        mixed = adapter.getQueryParam?.("mixed");
+      },
+    );
+    expect(seen.params).toEqual({ q: "coffee" });
+    expect(seen.tag).toBeUndefined();
+    expect(mixed).toBeUndefined();
   });
 });

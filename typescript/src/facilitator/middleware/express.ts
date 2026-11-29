@@ -175,7 +175,9 @@ export interface WeftExpressMiddlewareConfig extends WeftProductDeclaration {
 function isQueryValue(value: unknown): value is string | string[] {
   return (
     typeof value === "string" ||
-    (Array.isArray(value) && value.every((item) => typeof item === "string"))
+    // Array.from visits holes, which `every` alone skips.
+    (Array.isArray(value) &&
+      Array.from(value).every((item) => typeof item === "string"))
   );
 }
 
@@ -212,11 +214,17 @@ class ExpressAdapter implements HTTPAdapter {
   // from the "extended" or a custom query parser is left out, so Core and
   // seller callbacks never see a value typed as something it is not.
   getQueryParams(): Record<string, string | string[]> {
-    const params: Record<string, string | string[]> = {};
-    for (const [name, value] of Object.entries(this.req.query)) {
-      if (isQueryValue(value)) params[name] = value;
+    const entries = Object.entries(this.req.query);
+    // A flat query is returned as the same object, as before the filter, so
+    // a callback that changes it is seen by later reads.
+    if (entries.every(([, value]) => isQueryValue(value))) {
+      return this.req.query as Record<string, string | string[]>;
     }
-    return params;
+    // fromEntries defines own properties, so a key such as `__proto__`
+    // survives. This is a copy: changes to it are not seen by later reads.
+    return Object.fromEntries(
+      entries.filter(([, value]) => isQueryValue(value)),
+    ) as Record<string, string | string[]>;
   }
 
   getQueryParam(name: string): string | string[] | undefined {
