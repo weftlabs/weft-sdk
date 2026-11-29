@@ -31,10 +31,19 @@ async def app(
 
 direct = WeftASGIMiddleware(app, {"GET /x": {}}, sync_facilitator_on_start=False)
 factory = weft_payment_middleware(app, routes_config={"GET /x": {}}, api_key="k")
+
+# The wrapper itself is a dict-typed ASGI app.
+Message = dict[str, Any]
+wrapped: Callable[
+    [Message, Callable[[], Awaitable[Message]], Callable[[Message], Awaitable[None]]],
+    Awaitable[None],
+] = direct
 """
 
 STARLETTE_APP = """
 from starlette.applications import Starlette
+from starlette.routing import Mount
+from starlette.types import ASGIApp
 
 from weft_sdk.facilitator import WeftASGIMiddleware, weft_payment_middleware
 
@@ -42,6 +51,10 @@ app = Starlette()
 app.add_middleware(WeftASGIMiddleware, routes={"GET /x": {}}, api_key="k")
 direct = WeftASGIMiddleware(app, routes_config={"GET /x": {}}, name="Acme", tags=["a"])
 factory = weft_payment_middleware(app, {"GET /x": {}}, product_id="p")
+
+# The wrapper itself is a Starlette ASGI app.
+wrapped: ASGIApp = weft_payment_middleware(app, routes={"GET /x": {}})
+mount = Mount("/seller", app=WeftASGIMiddleware(app, routes={"GET /x": {}}))
 """
 
 MISSPELLED = """

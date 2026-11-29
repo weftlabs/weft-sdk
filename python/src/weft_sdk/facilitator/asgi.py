@@ -12,7 +12,7 @@ import threading
 import time
 import warnings
 from collections.abc import Awaitable, Callable, Mapping, MutableMapping, Sequence
-from typing import Any, cast
+from typing import Any, cast, overload
 from urllib.parse import parse_qs
 
 from x402.http import PaywallConfig, PaywallProvider, x402HTTPResourceServer
@@ -388,7 +388,21 @@ class WeftASGIMiddleware:
         else:
             self._boot_done.set()
 
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+    # Two typed shapes, so the wrapper fits where a dict-typed ASGI app is
+    # expected and where Starlette expects its MutableMapping-typed app
+    # (``starlette.types.ASGIApp``, ``Mount``). At runtime both are dicts.
+    @overload
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None: ...
+
+    @overload
+    async def __call__(
+        self,
+        scope: _MutableMessage,
+        receive: Callable[[], Awaitable[_MutableMessage]],
+        send: Callable[[_MutableMessage], Awaitable[None]],
+    ) -> None: ...
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
         if scope.get("type") != "http":
             await self.app(scope, receive, send)
             return
