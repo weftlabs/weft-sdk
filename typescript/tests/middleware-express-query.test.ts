@@ -43,7 +43,7 @@ interface SeenQuery {
   q: string | string[] | undefined;
 }
 
-let server: Server | undefined;
+const servers: Server[] = [];
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -63,8 +63,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  server?.close();
-  server = undefined;
+  for (const server of servers.splice(0)) server.close();
   vi.unstubAllGlobals();
 });
 
@@ -109,7 +108,8 @@ async function seenQuery(
       schemes: [{ network: NETWORK, server: fakeScheme }],
     }),
   );
-  server = app.listen(0, "127.0.0.1");
+  const server = app.listen(0, "127.0.0.1");
+  servers.push(server);
   await once(server, "listening");
   const { port } = server.address() as AddressInfo;
 
@@ -191,5 +191,24 @@ describe("Express query values reaching Core", () => {
     expect(seen.params).toEqual({ q: "coffee" });
     expect(seen.tag).toBeUndefined();
     expect(mixed).toBeUndefined();
+  });
+
+  it("reads the Express 5 query getter once per bulk read", async () => {
+    // A parser whose second run returns a number: if the adapter read
+    // `req.query` again after the check, the number would get through.
+    let runs = 0;
+    let runsForOneRead: number | undefined;
+    let params: Record<string, string | string[]> | undefined;
+    await seenQuery(
+      () => ({ q: runs++ % 2 === 0 ? "coffee" : 5 }),
+      "q=coffee",
+      (adapter) => {
+        runs = 0;
+        params = adapter.getQueryParams?.();
+        runsForOneRead = runs;
+      },
+    );
+    expect(runsForOneRead).toBe(1);
+    expect(params).toEqual({ q: "coffee" });
   });
 });

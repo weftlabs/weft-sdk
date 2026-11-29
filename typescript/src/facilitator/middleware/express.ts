@@ -214,11 +214,14 @@ class ExpressAdapter implements HTTPAdapter {
   // from the "extended" or a custom query parser is left out, so Core and
   // seller callbacks never see a value typed as something it is not.
   getQueryParams(): Record<string, string | string[]> {
-    const entries = Object.entries(this.req.query);
+    // Express 5's `req.query` is a getter that runs the parser on each
+    // read: read it once, and return the object that was checked.
+    const query = this.req.query;
+    const entries = Object.entries(query);
     // A flat query is returned as the same object, as before the filter, so
     // a callback that changes it is seen by later reads.
     if (entries.every(([, value]) => isQueryValue(value))) {
-      return this.req.query as Record<string, string | string[]>;
+      return query as Record<string, string | string[]>;
     }
     // fromEntries defines own properties, so a key such as `__proto__`
     // survives. This is a copy: changes to it are not seen by later reads.
