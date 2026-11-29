@@ -1,0 +1,17 @@
+{
+  // Strict consumer check. It compiles against the built declarations in
+  // dist/ (through the package's own exports), the same as a seller's app.
+  // Run after `pnpm run build`: `pnpm run typecheck:consumer`.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2022", "DOM"],
+    "types": ["node"],
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true
+  },
+  "include": ["*.ts", "*.mts"]
+}

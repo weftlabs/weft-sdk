@@ -51,7 +51,7 @@ interface HonoContext {
     value: string | undefined,
     options?: { append?: boolean },
   ): void;
-  html(body: string, status?: number): Response;
+  html(body: string, status?: number): Response | Promise<Response>;
   json(body: unknown, status?: number): Response;
 }
 
