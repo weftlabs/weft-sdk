@@ -120,9 +120,10 @@ type RouteConfig struct {
 	//	                                         network, payTo, price,
 	//	                                         maxTimeoutSeconds, extra)
 	//
-	// A typed value is copied when the middleware is built. A raw map is read
-	// again on each request, so a change to the caller's map after
-	// construction changes later 402 challenges.
+	// A typed value is copied when the middleware is built (its Extra map is
+	// shared, not copied). A raw map is read again on each request, so a
+	// change to the caller's map after construction changes later 402
+	// challenges.
 	Accepts     any
 	Description string
 	MimeType    string

@@ -28,4 +28,5 @@ middleware, err := facilitator.PaymentMiddleware([]facilitator.Route{
 `Accepts` also takes `[]facilitator.PaymentOption`, and the raw forms
 `map[string]any` and `[]any` of maps, with the keys `scheme`, `network`,
 `payTo`, `price`, `maxTimeoutSeconds` and `extra`. A typed option is copied
-when the middleware is built. A raw map is read again on each request.
+when the middleware is built (its `Extra` map is shared, not copied). A raw map
+is read again on each request.
