@@ -101,3 +101,29 @@ Product guides live on [weftlabs.com](https://weftlabs.com).
 
 Use `WeftASGIMiddleware`. `weft_require_payment`, `weft_flask_require_payment`, and `WeftPaymentMiddleware` do not work on x402 2.x.
 `create_auth_headers` must be synchronous. x402 reads those headers on a sync call.
+
+Pass options as keyword arguments. Starlette and FastAPI give them to the
+class through `add_middleware`:
+
+```python
+from starlette.applications import Starlette
+from weft_sdk.facilitator import WeftASGIMiddleware
+
+app = Starlette()
+app.add_middleware(
+    WeftASGIMiddleware,
+    routes={
+        "GET /v1/search": {
+            "accepts": {"scheme": "exact", "network": "eip155:8453", "payTo": "0x...", "price": "$0.01"},
+        }
+    },
+    api_key="wk_live_...",
+    name="Acme Pricing API",
+    type="api",
+)
+```
+
+`weft_payment_middleware(app, routes, ...)` takes the same keywords. The
+`config` Mapping (`WeftASGIMiddleware(app, routes, {"apiKey": ...})`) still
+works but is deprecated and gives a `DeprecationWarning`. An option given both
+as a keyword and in `config` is a `TypeError`.
