@@ -1,31 +1,13 @@
 import {
   HTTPRequestContext,
-  PaywallConfig,
-  PaywallProvider,
   SETTLEMENT_OVERRIDES_HEADER,
   withPrivateCacheControl,
-  x402ResourceServer,
   HTTPAdapter,
 } from "@x402/core/server";
 import { SchemeNetworkServer, Network } from "@x402/core/types";
-import { createFacilitatorClient, WeftFacilitatorConfig } from "../client";
+import { createPaymentGate, WeftMiddlewareConfigBase } from "./gate";
+import { WeftRoutesConfig } from "./product";
 import {
-  buildFacilitatorAuthHeaders,
-  noteMiddlewareConstruction,
-} from "./handshake";
-import {
-  applyProductIdentity,
-  WeftProductDeclaration,
-  WeftRoutesConfig,
-} from "./product";
-import { registerDynamicExtensions } from "./extensions";
-import {
-  paymentResumeCandidate,
-  resumePaymentResult,
-  type ResumeVerifiedPayment,
-} from "./replay";
-import {
-  WeftHTTPResourceServer,
   isFacilitatorUnavailable,
   isFacilitatorUnavailableResponse,
   isJsonResponse,
@@ -60,16 +42,6 @@ export type HonoMiddleware = (
   next: () => Promise<void>,
 ) => Promise<Response | void>;
 
-/**
- * Floor between background facilitator re-sync attempts.
- *
- * Without it, a sustained facilitator outage on a busy server couples retry
- * (and warn) volume to request rate: a refused connection settles in
- * milliseconds, so every protected request would launch a fresh `/supported`
- * call for the whole outage. One attempt per floor interval bounds both.
- */
-const FACILITATOR_SYNC_RETRY_FLOOR_MS = 30_000;
-
 export interface SchemeRegistration {
   network: Network;
   server: SchemeNetworkServer;
@@ -82,25 +54,8 @@ export interface SchemeRegistration {
  * `iconUrl`, `productId` and `manifestHash` are declared once here and
  * applied to every protected route.
  */
-export interface WeftHonoMiddlewareConfig extends WeftProductDeclaration {
-  /**
-   * The seller's Weft API key.
-   *
-   * Authenticates the facilitator calls that need it: `X-API-Key` on
-   * `/settle` — which the facilitator requires, or every settlement 401s —
-   * and `Authorization: Bearer <key>` on the construction-time `/supported`
-   * handshake, which is how the dashboard learns an SDK is deployed before
-   * any payment. Optional, but a seller who omits it must supply their own
-   * `facilitator.createAuthHeaders` or settlement fails.
-   */
-  apiKey?: string;
-  facilitator?: WeftFacilitatorConfig;
+export interface WeftHonoMiddlewareConfig extends WeftMiddlewareConfigBase {
   schemes?: SchemeRegistration[];
-  paywallConfig?: PaywallConfig;
-  paywall?: PaywallProvider;
-  syncFacilitatorOnStart?: boolean;
-  /** Restore durably bound verified inputs for settlement replay. */
-  resumeVerifiedPayment?: ResumeVerifiedPayment;
 }
 
 class HonoAdapter implements HTTPAdapter {
@@ -267,64 +222,8 @@ export function weftPaymentMiddlewareHono(
   routes: WeftRoutesConfig,
   config?: WeftHonoMiddlewareConfig,
 ): HonoMiddleware {
-  noteMiddlewareConstruction();
-  const facilitatorClient = createFacilitatorClient(
-    config?.facilitator,
-    buildFacilitatorAuthHeaders("hono", config?.apiKey, config ?? {}),
-  );
-  const resourceServer = new x402ResourceServer(facilitatorClient);
-  registerDynamicExtensions(resourceServer, routes);
-
-  if (config?.schemes) {
-    config.schemes.forEach(({ network, server: schemeServer }) => {
-      resourceServer.register(network, schemeServer);
-    });
-  }
-
-  const httpServer = new WeftHTTPResourceServer(
-    resourceServer,
-    applyProductIdentity(routes, config ?? {}),
-  );
-
-  if (config?.paywall) {
-    httpServer.registerPaywallProvider(config.paywall);
-  }
-
-  // The construction-time facilitator sync doubles as the identity handshake,
-  // so its failure modes are held to handshake rules: it must never crash the
-  // process (a rejection with no handler attached would, under Node's default
-  // unhandled-rejection policy) and must never brick the middleware. The
-  // returned promise therefore cannot reject, and a failed sync is retried in
-  // the background off later protected requests until one attempt succeeds.
-  // A request the sync still cannot serve rejects into Hono's own onError.
-  const syncOnStart = config?.syncFacilitatorOnStart ?? true;
-  let facilitatorSynced = false;
-  let syncInFlight: Promise<void> | null = null;
-  let lastFailedSyncAt = 0;
-
-  const syncFacilitator = (): Promise<void> => {
-    syncInFlight ??= httpServer
-      .initialize()
-      .then(
-        () => {
-          facilitatorSynced = true;
-        },
-        (error: unknown) => {
-          lastFailedSyncAt = Date.now();
-          console.warn(
-            "[weft] facilitator sync failed; payment-protected routes " +
-              "degrade until a later attempt succeeds: " +
-              (error instanceof Error ? error.message : String(error)),
-          );
-        },
-      )
-      .finally(() => {
-        syncInFlight = null;
-      });
-    return syncInFlight;
-  };
-
-  let bootSync: Promise<void> | null = syncOnStart ? syncFacilitator() : null;
+  const gate = createPaymentGate("hono", routes, config);
+  const { httpServer } = gate;
 
   return async (c: HonoContext, next: () => Promise<void>) => {
     const adapter = new HonoAdapter(c);
@@ -341,30 +240,9 @@ export function weftPaymentMiddlewareHono(
       return next();
     }
 
-    if (bootSync) {
-      // The pre-existing first-request barrier: with a healthy facilitator
-      // this resolves once and never runs again. It cannot throw.
-      await bootSync;
-      bootSync = null;
-    }
-    if (
-      syncOnStart &&
-      !facilitatorSynced &&
-      Date.now() - lastFailedSyncAt >= FACILITATOR_SYNC_RETRY_FLOOR_MS
-    ) {
-      // Heal a failed boot sync without delaying anyone: the retry is kicked
-      // fire-and-forget (one in flight at most, one attempt per floor
-      // interval) and this request proceeds.
-      void syncFacilitator();
-    }
-
-    const resumeCandidate = paymentResumeCandidate(context);
-    const resumedPayment = resumeCandidate
-      ? await config?.resumeVerifiedPayment?.(context, resumeCandidate)
-      : undefined;
-    const result = resumedPayment
-      ? resumePaymentResult(resourceServer, resumedPayment, context)
-      : await httpServer.processHTTPRequest(context, config?.paywallConfig);
+    // A request the facilitator sync still cannot serve rejects into Hono's
+    // own onError.
+    const result = await gate.process(context);
 
     switch (result.type) {
       case "no-payment-required":
