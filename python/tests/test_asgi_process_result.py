@@ -67,9 +67,12 @@ def _middleware(
 
 
 async def _call(
-    middleware: WeftASGIMiddleware, headers: list[tuple[bytes, bytes]] | None = None
+    middleware: WeftASGIMiddleware,
+    headers: list[tuple[bytes, bytes]] | None = None,
+    sent: list[dict[str, Any]] | None = None,
 ) -> tuple[int, bytes]:
-    sent: list[dict[str, Any]] = []
+    if sent is None:
+        sent = []
 
     async def receive() -> dict[str, Any]:
         return {"type": "http.request", "body": b"", "more_body": False}
@@ -90,7 +93,9 @@ def _paid_headers() -> list[tuple[bytes, bytes]]:
 async def test_payment_error_without_response_is_an_empty_402() -> None:
     calls: list[str] = []
     middleware = _middleware(200, calls, result=HTTPProcessResult(type="payment-error"))
-    assert await _call(middleware) == (402, b"")
+    sent: list[dict[str, Any]] = []
+    assert await _call(middleware, sent=sent) == (402, b"")
+    assert sent[0]["headers"] == []
     assert calls == ["core"]
 
 
