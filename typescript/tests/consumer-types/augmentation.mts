@@ -28,3 +28,11 @@ export const expressConfig: WeftExpressMiddlewareConfig = {
 export const honoConfig: WeftHonoMiddlewareConfig = {
   schemes: [{ network, server }],
 };
+
+// The Express config's own registration type carries the augmentation:
+// reading the vendor field through it must compile.
+type ExpressRegistration = NonNullable<
+  WeftExpressMiddlewareConfig["schemes"]
+>[number];
+export const vendorSetting = (registration: ExpressRegistration): string =>
+  registration.requiredVendorSetting;
