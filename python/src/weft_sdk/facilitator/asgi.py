@@ -40,11 +40,21 @@ from .settlement import (
 from .warn import console_warn
 
 FACILITATOR_SYNC_RETRY_FLOOR_S = 30.0
-Scope = MutableMapping[str, Any]
-Message = MutableMapping[str, Any]
+Scope = dict[str, Any]
+Message = dict[str, Any]
 Receive = Callable[[], Awaitable[Message]]
 Send = Callable[[Message], Awaitable[None]]
 ASGIApp = Callable[[Scope, Receive, Send], Awaitable[None]]
+# Starlette and other frameworks type ASGI messages as MutableMapping.
+_MutableMessage = MutableMapping[str, Any]
+MutableMappingASGIApp = Callable[
+    [
+        _MutableMessage,
+        Callable[[], Awaitable[_MutableMessage]],
+        Callable[[_MutableMessage], Awaitable[None]],
+    ],
+    Awaitable[None],
+]
 
 
 class _ASGIAdapter:
@@ -274,7 +284,7 @@ class WeftASGIMiddleware:
 
     def __init__(
         self,
-        app: ASGIApp,
+        app: ASGIApp | MutableMappingASGIApp,
         routes: Mapping[str, Any] | None = None,
         config: Mapping[str, Any] | None = None,
         *,
@@ -294,7 +304,8 @@ class WeftASGIMiddleware:
         manifest_hash: str | None = None,
         dimensions: list[str] | None = None,
     ) -> None:
-        self.app = app
+        # ASGI servers pass dict messages, which both app shapes accept.
+        self.app = cast(ASGIApp, app)
         route_map = routes if routes is not None else routes_config
         if route_map is None:
             raise TypeError("routes is required")
@@ -647,7 +658,7 @@ class WeftASGIMiddleware:
 
 
 def weft_payment_middleware(
-    app: ASGIApp,
+    app: ASGIApp | MutableMappingASGIApp,
     routes: Mapping[str, Any] | None = None,
     config: Mapping[str, Any] | None = None,
     *,
