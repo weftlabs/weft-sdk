@@ -69,14 +69,16 @@ export interface WeftMiddlewareConfigBase extends WeftProductDeclaration {
  *
  * @param adapterName - The framework, for the handshake headers
  * @param routes - Route configuration
- * @param config - Facilitator, scheme, paywall and product identity settings
+ * @param configOrNull - Facilitator, scheme, paywall and product identity settings
  * @returns The HTTP resource server and the per-request processing step
  */
 export function createPaymentGate(
   adapterName: WeftAdapterName,
   routes: WeftRoutesConfig,
-  config: WeftMiddlewareConfigBase = {},
+  configOrNull?: WeftMiddlewareConfigBase | null,
 ) {
+  // JavaScript callers may pass null; the factories always accepted it.
+  const config = configOrNull ?? {};
   noteMiddlewareConstruction();
   const facilitatorClient = createFacilitatorClient(
     config.facilitator,

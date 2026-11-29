@@ -73,4 +73,14 @@ describe("unprotected routes bypass the payment gate synchronously", () => {
     );
     expect(nextCalled).toBe(true);
   });
+
+  it("both factories accept a null config, as before the gate", () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+    expect(typeof weftPaymentMiddleware(routes, null as never)).toBe(
+      "function",
+    );
+    expect(typeof weftPaymentMiddlewareHono(routes, null as never)).toBe(
+      "function",
+    );
+  });
 });
