@@ -13,14 +13,16 @@ go get github.com/weftlabs/weft-sdk/go
 Routes are a slice. The first declared match wins. A duplicate pattern is an error.
 
 ```go
-// parseUSDC turns "$0.01" into USDC base units. Each scheme needs a ParsePrice.
+// parseUSDC turns "$0.01" into USDC base units (USDC on Base Sepolia), exactly.
+// It rejects negative, zero and sub-unit prices. Each scheme needs a ParsePrice.
 func parseUSDC(price string) (string, string, map[string]any, error) {
-    dollars, err := strconv.ParseFloat(strings.TrimPrefix(price, "$"), 64)
-    if err != nil {
-        return "", "", nil, err
+    whole, fraction, _ := strings.Cut(strings.TrimPrefix(price, "$"), ".")
+    digits := whole + fraction + strings.Repeat("0", max(0, 6-len(fraction)))
+    units, err := strconv.ParseUint(digits, 10, 64)
+    if whole == "" || len(fraction) > 6 || strings.Trim(whole+fraction, "0123456789") != "" || err != nil || units == 0 {
+        return "", "", nil, fmt.Errorf("price %q is not a positive USDC amount with at most 6 decimals", price)
     }
-    amount := strconv.FormatInt(int64(math.Round(dollars*1e6)), 10)
-    return amount, "0x036CbD53842c5426634e7929541eC2318f3dCF7e", nil, nil // USDC, Base Sepolia
+    return strconv.FormatUint(units, 10), "0x036CbD53842c5426634e7929541eC2318f3dCF7e", nil, nil
 }
 
 middleware, err := facilitator.PaymentMiddleware([]facilitator.Route{

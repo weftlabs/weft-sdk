@@ -4,7 +4,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"math"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -14,14 +13,16 @@ import (
 )
 
 // parseUSDC turns a dollar price such as "$0.01" into USDC base units on
-// Base Sepolia. A seller supplies the ParsePrice for each scheme.
+// Base Sepolia, exactly. It rejects negative, zero and sub-unit prices. A
+// seller supplies the ParsePrice for each scheme.
 func parseUSDC(price string) (string, string, map[string]any, error) {
-	dollars, err := strconv.ParseFloat(strings.TrimPrefix(price, "$"), 64)
-	if err != nil {
-		return "", "", nil, err
+	whole, fraction, _ := strings.Cut(strings.TrimPrefix(price, "$"), ".")
+	digits := whole + fraction + strings.Repeat("0", max(0, 6-len(fraction)))
+	units, err := strconv.ParseUint(digits, 10, 64)
+	if whole == "" || len(fraction) > 6 || strings.Trim(whole+fraction, "0123456789") != "" || err != nil || units == 0 {
+		return "", "", nil, fmt.Errorf("price %q is not a positive USDC amount with at most 6 decimals", price)
 	}
-	amount := strconv.FormatInt(int64(math.Round(dollars*1e6)), 10)
-	return amount, "0x036CbD53842c5426634e7929541eC2318f3dCF7e", nil, nil
+	return strconv.FormatUint(units, 10), "0x036CbD53842c5426634e7929541eC2318f3dCF7e", nil, nil
 }
 
 // The README seller example. The premium route comes first: the first
