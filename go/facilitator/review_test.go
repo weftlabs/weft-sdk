@@ -31,7 +31,7 @@ func TestVerifyUsesTheRequirementTheBuyerPaid(t *testing.T) {
 
 	middleware, err := mustMiddleware(t, []Route{
 		{Pattern: "GET /paid", Config: RouteConfig{
-			Accepts: []paymentOption{
+			Accepts: []PaymentOption{
 				{Scheme: "exact", Network: "eip155:8453", PayTo: "0xbase", Price: "1"},
 				{Scheme: "exact", Network: "eip155:84532", PayTo: "0xsepolia", Price: "1"},
 			},
@@ -74,7 +74,7 @@ func TestVerifyUsesTheRequirementTheBuyerPaid(t *testing.T) {
 
 func TestInvalidFacilitatorURLIsAConstructionError(t *testing.T) {
 	_, err := PaymentMiddleware([]Route{
-		{Pattern: "GET /paid", Config: RouteConfig{Accepts: paymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "1"}}},
+		{Pattern: "GET /paid", Config: RouteConfig{Accepts: PaymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "1"}}},
 	}, MiddlewareConfig{
 		Facilitator: &Config{URL: "not-a-url"},
 		Schemes:     []Scheme{{Name: "exact", ParsePrice: fixedPrice("1", "0xasset")}},
@@ -103,7 +103,7 @@ func TestSettlementOverrideUsesHalfTheMatchedAmount(t *testing.T) {
 	}))
 	defer facilitator.Close()
 	middleware, err := mustMiddleware(t, []Route{
-		{Pattern: "GET /paid", Config: RouteConfig{Accepts: paymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "1"}}},
+		{Pattern: "GET /paid", Config: RouteConfig{Accepts: PaymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "1"}}},
 	}, MiddlewareConfig{
 		Facilitator: &Config{URL: facilitator.URL},
 		Schemes:     []Scheme{{Name: "exact", ParsePrice: fixedPrice("10000", "0xusdc")}},
@@ -142,7 +142,7 @@ func TestMalformedSettlementOverrideIsIgnored(t *testing.T) {
 	}))
 	defer facilitator.Close()
 	middleware, err := mustMiddleware(t, []Route{
-		{Pattern: "GET /paid", Config: RouteConfig{Accepts: paymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "1"}}},
+		{Pattern: "GET /paid", Config: RouteConfig{Accepts: PaymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "1"}}},
 	}, MiddlewareConfig{
 		Facilitator: &Config{URL: facilitator.URL},
 		Schemes:     []Scheme{{Name: "exact", ParsePrice: fixedPrice("10000", "0xusdc")}},
@@ -176,7 +176,7 @@ func TestHandler422StripsUnsafeFailureHeaders(t *testing.T) {
 	}))
 	defer facilitator.Close()
 	middleware, err := mustMiddleware(t, []Route{
-		{Pattern: "GET /paid", Config: RouteConfig{Accepts: paymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "1"}}},
+		{Pattern: "GET /paid", Config: RouteConfig{Accepts: PaymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "1"}}},
 	}, MiddlewareConfig{
 		Facilitator: &Config{URL: facilitator.URL},
 		Schemes:     []Scheme{{Name: "exact", ParsePrice: fixedPrice("1", "0xasset")}},
@@ -236,7 +236,7 @@ func TestDollarOverrideWithoutDecimalsFailsClosed(t *testing.T) {
 	}))
 	defer facilitator.Close()
 	middleware, err := mustMiddleware(t, []Route{
-		{Pattern: "GET /paid", Config: RouteConfig{Accepts: paymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "1"}}},
+		{Pattern: "GET /paid", Config: RouteConfig{Accepts: PaymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "1"}}},
 	}, MiddlewareConfig{
 		Facilitator: &Config{URL: facilitator.URL},
 		Schemes:     []Scheme{{Name: "exact", ParsePrice: fixedPrice("10000", "0xusdc")}},
@@ -265,7 +265,7 @@ func TestColonAndBracketRoutesAreProtected(t *testing.T) {
 		t.Run(pattern, func(t *testing.T) {
 			var hit bool
 			middleware, err := mustMiddleware(t, []Route{
-				{Pattern: pattern, Config: RouteConfig{Accepts: paymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "1"}}},
+				{Pattern: pattern, Config: RouteConfig{Accepts: PaymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "1"}}},
 			}, MiddlewareConfig{
 				Facilitator: &Config{URL: "https://facilitator.example"},
 				Schemes:     []Scheme{{Name: "exact", ParsePrice: fixedPrice("1", "0xasset")}},
@@ -296,7 +296,7 @@ func TestColonAndBracketRoutesAreProtected(t *testing.T) {
 
 func TestUnknownRoutePatternIsAConstructionError(t *testing.T) {
 	_, err := PaymentMiddleware([]Route{
-		{Pattern: "GET /v1/{id}", Config: RouteConfig{Accepts: paymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "1"}}},
+		{Pattern: "GET /v1/{id}", Config: RouteConfig{Accepts: PaymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "1"}}},
 	}, MiddlewareConfig{
 		Facilitator: &Config{URL: "https://facilitator.example"},
 		Schemes:     []Scheme{{Name: "exact", ParsePrice: fixedPrice("1", "0xasset")}},
@@ -340,7 +340,7 @@ func TestRoutePaymentFlowRejectedAtConstruction(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := PaymentMiddleware([]Route{{
 				Pattern: "GET /paid",
-				Config: RouteConfig{Accepts: paymentOption{
+				Config: RouteConfig{Accepts: PaymentOption{
 					Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "1",
 					Extra: map[string]any{"paymentFlow": tc.flow},
 				}},
@@ -355,7 +355,7 @@ func TestRoutePaymentFlowRejectedAtConstruction(t *testing.T) {
 	}
 	_, err := PaymentMiddleware([]Route{{
 		Pattern: "GET /paid",
-		Config: RouteConfig{Accepts: paymentOption{
+		Config: RouteConfig{Accepts: PaymentOption{
 			Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "1",
 			Extra: map[string]any{"paymentFlow": "authorization"},
 		}},
@@ -370,7 +370,7 @@ func TestRoutePaymentFlowRejectedAtConstruction(t *testing.T) {
 
 func TestBeforeHandlerFlowIsRefusedAtConstruction(t *testing.T) {
 	_, err := PaymentMiddleware([]Route{
-		{Pattern: "GET /paid", Config: RouteConfig{Accepts: paymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "1"}}},
+		{Pattern: "GET /paid", Config: RouteConfig{Accepts: PaymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "1"}}},
 	}, MiddlewareConfig{
 		Facilitator: &Config{URL: "https://facilitator.example"},
 		Schemes: []Scheme{{
@@ -399,7 +399,7 @@ func TestExtensionEchoMismatchDoesNotVerify(t *testing.T) {
 	}))
 	defer facilitator.Close()
 	middleware, err := mustMiddleware(t, []Route{
-		{Pattern: "GET /paid", Config: RouteConfig{Accepts: paymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "1"}}},
+		{Pattern: "GET /paid", Config: RouteConfig{Accepts: PaymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "1"}}},
 	}, MiddlewareConfig{
 		Facilitator: &Config{URL: facilitator.URL},
 		ProductID:   "prod_1",
@@ -457,7 +457,7 @@ func TestSettlementPendingRetriesOnce(t *testing.T) {
 	}))
 	defer facilitator.Close()
 	middleware, err := mustMiddleware(t, []Route{
-		{Pattern: "GET /paid", Config: RouteConfig{Accepts: paymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "1"}}},
+		{Pattern: "GET /paid", Config: RouteConfig{Accepts: PaymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "1"}}},
 	}, MiddlewareConfig{
 		Facilitator: &Config{URL: facilitator.URL},
 		Schemes:     []Scheme{{Name: "exact", ParsePrice: fixedPrice("1", "0xasset")}},
@@ -491,7 +491,7 @@ func TestVerifyUnavailableIs503(t *testing.T) {
 	}))
 	defer facilitator.Close()
 	middleware, err := mustMiddleware(t, []Route{
-		{Pattern: "GET /paid", Config: RouteConfig{Accepts: paymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "1"}}},
+		{Pattern: "GET /paid", Config: RouteConfig{Accepts: PaymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "1"}}},
 	}, MiddlewareConfig{
 		Facilitator: &Config{URL: facilitator.URL},
 		Schemes:     []Scheme{{Name: "exact", ParsePrice: fixedPrice("1", "0xasset")}},
@@ -527,16 +527,16 @@ func TestRoutePriceFollowsDeclarationOrder(t *testing.T) {
 			name: "wildcard first",
 			want: "0.01",
 			routes: []Route{
-				{Pattern: "/api/*", Config: RouteConfig{Accepts: paymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "0.01"}}},
-				{Pattern: "/api/premium", Config: RouteConfig{Accepts: paymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "1.00"}}},
+				{Pattern: "/api/*", Config: RouteConfig{Accepts: PaymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "0.01"}}},
+				{Pattern: "/api/premium", Config: RouteConfig{Accepts: PaymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "1.00"}}},
 			},
 		},
 		{
 			name: "premium first",
 			want: "1.00",
 			routes: []Route{
-				{Pattern: "/api/premium", Config: RouteConfig{Accepts: paymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "1.00"}}},
-				{Pattern: "/api/*", Config: RouteConfig{Accepts: paymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "0.01"}}},
+				{Pattern: "/api/premium", Config: RouteConfig{Accepts: PaymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "1.00"}}},
+				{Pattern: "/api/*", Config: RouteConfig{Accepts: PaymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "0.01"}}},
 			},
 		},
 	}
@@ -578,8 +578,8 @@ func TestRoutePriceFollowsDeclarationOrder(t *testing.T) {
 
 func TestDuplicateRoutePatternIsAConstructionError(t *testing.T) {
 	_, err := PaymentMiddleware([]Route{
-		{Pattern: "/api/premium", Config: RouteConfig{Accepts: paymentOption{Scheme: "exact", Price: "1", PayTo: "0x1"}}},
-		{Pattern: "/api/premium", Config: RouteConfig{Accepts: paymentOption{Scheme: "exact", Price: "2", PayTo: "0x1"}}},
+		{Pattern: "/api/premium", Config: RouteConfig{Accepts: PaymentOption{Scheme: "exact", Price: "1", PayTo: "0x1"}}},
+		{Pattern: "/api/premium", Config: RouteConfig{Accepts: PaymentOption{Scheme: "exact", Price: "2", PayTo: "0x1"}}},
 	}, MiddlewareConfig{
 		Facilitator: &Config{URL: "https://facilitator.example"},
 		Schemes:     []Scheme{{Name: "exact", ParsePrice: fixedPrice("1", "0xasset")}},
