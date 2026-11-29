@@ -68,8 +68,17 @@ func TestAcceptsFormsBuildTheSameChallenge(t *testing.T) {
 				t.Fatalf("%s challenge %#v differs from %s challenge %#v", form, challenge, wantFrom, want)
 			}
 		}
-		if got := len(want["accepts"].([]any)); got != group.entries {
-			t.Fatalf("%s: %d accepts entries, want %d", wantFrom, got, group.entries)
+		// An independent expectation, so all forms cannot drift together.
+		accepts := want["accepts"].([]any)
+		if len(accepts) != group.entries {
+			t.Fatalf("%s: %d accepts entries, want %d", wantFrom, len(accepts), group.entries)
+		}
+		for index, declared := range []PaymentOption{first, second}[:group.entries] {
+			entry := accepts[index].(map[string]any)
+			if entry["payTo"] != declared.PayTo || entry["network"] != declared.Network || entry["amount"] != declared.Price {
+				t.Fatalf("%s: accepts[%d] = %#v, want payTo %s network %s amount %s",
+					wantFrom, index, entry, declared.PayTo, declared.Network, declared.Price)
+			}
 		}
 	}
 }

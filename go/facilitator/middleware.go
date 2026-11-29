@@ -165,9 +165,15 @@ type MiddlewareConfig struct {
 // A configuration error is returned. It is never replaced with the production facilitator.
 //
 //	middleware, err := PaymentMiddleware([]Route{
-//		{Pattern: "/api/*", Config: RouteConfig{Accepts: PaymentOption{Scheme: "exact", Price: "$0.01", PayTo: "0x1"}}},
-//		{Pattern: "/api/premium", Config: RouteConfig{Accepts: PaymentOption{Scheme: "exact", Price: "$1.00", PayTo: "0x1"}}},
-//	}, MiddlewareConfig{Facilitator: &Config{URL: "https://x402.weft.network"}})
+//		{Pattern: "/api/premium", Config: RouteConfig{Accepts: PaymentOption{Scheme: "exact", Network: "eip155:84532", Price: "$1.00", PayTo: "0x1"}}},
+//		{Pattern: "/api/*", Config: RouteConfig{Accepts: PaymentOption{Scheme: "exact", Network: "eip155:84532", Price: "$0.01", PayTo: "0x1"}}},
+//	}, MiddlewareConfig{
+//		Facilitator: &Config{URL: "https://x402.weft.network"},
+//		Schemes:     []Scheme{{Name: "exact", Network: "eip155:84532", ParsePrice: parseUSDC}},
+//	})
+//
+// The specific route comes first, because the first match wins. Each scheme
+// needs a ParsePrice; ExamplePaymentMiddleware shows a full one.
 //
 // The raw map form, for example Accepts: map[string]any{"scheme": "exact",
 // "price": "$0.01", "payTo": "0x1"}, is still supported.
