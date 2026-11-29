@@ -12,7 +12,8 @@ const yml = readdirSync(workflows).filter((name) => name.endsWith(".yml"));
 test("jobs with id-token: write run in the release environment", () => {
   const missing = [];
   for (const file of yml) {
-    const jobs = parse(readFileSync(new URL(file, workflows), "utf8")).jobs ?? {};
+    const jobs =
+      parse(readFileSync(new URL(file, workflows), "utf8")).jobs ?? {};
     for (const [name, job] of Object.entries(jobs)) {
       const env = job.environment?.name ?? job.environment;
       if (job.permissions?.["id-token"] === "write" && env !== "release")
