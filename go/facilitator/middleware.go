@@ -113,6 +113,17 @@ type Route struct {
 // RouteConfig is one protected route. Type is consumed into the reserved tag
 // and is not forwarded. Extension values may be static objects or callbacks.
 type RouteConfig struct {
+	// Accepts is the route's payment options. It takes one of these forms:
+	//
+	//	PaymentOption, []PaymentOption          (typed)
+	//	map[string]any, []any of map[string]any (raw, with keys scheme,
+	//	                                         network, payTo, price,
+	//	                                         maxTimeoutSeconds, extra)
+	//
+	// A typed value is copied when the middleware is built (its Extra map is
+	// shared, not copied). A raw map is read again on each request, so a
+	// change to the caller's map after construction changes later 402
+	// challenges.
 	Accepts     any
 	Description string
 	MimeType    string
@@ -154,9 +165,18 @@ type MiddlewareConfig struct {
 // A configuration error is returned. It is never replaced with the production facilitator.
 //
 //	middleware, err := PaymentMiddleware([]Route{
-//		{Pattern: "/api/*", Config: RouteConfig{Accepts: map[string]any{"scheme": "exact", "price": "$0.01", "payTo": "0x1"}}},
-//		{Pattern: "/api/premium", Config: RouteConfig{Accepts: map[string]any{"scheme": "exact", "price": "$1.00", "payTo": "0x1"}}},
-//	}, MiddlewareConfig{Facilitator: &Config{URL: "https://x402.weft.network"}})
+//		{Pattern: "/api/premium", Config: RouteConfig{Accepts: PaymentOption{Scheme: "exact", Network: "eip155:84532", Price: "$1.00", PayTo: "0x1"}}},
+//		{Pattern: "/api/*", Config: RouteConfig{Accepts: PaymentOption{Scheme: "exact", Network: "eip155:84532", Price: "$0.01", PayTo: "0x1"}}},
+//	}, MiddlewareConfig{
+//		Facilitator: &Config{URL: "https://x402.weft.network"},
+//		Schemes:     []Scheme{{Name: "exact", Network: "eip155:84532", ParsePrice: parseUSDC}},
+//	})
+//
+// The specific route comes first, because the first match wins. Each scheme
+// needs a ParsePrice; ExamplePaymentMiddleware shows a full one.
+//
+// The raw map form, for example Accepts: map[string]any{"scheme": "exact",
+// "price": "$0.01", "payTo": "0x1"}, is still supported.
 func PaymentMiddleware(routes []Route, cfg MiddlewareConfig) (func(http.Handler) http.Handler, error) {
 	declaration := declarationMap(cfg)
 	applied := applyRoutesInOrder(routes, declaration)
@@ -508,16 +528,16 @@ func requestExtension(value any, r *http.Request) (DynamicExtension, bool) {
 	}
 }
 
-func normalizeOptions(value any) []paymentOption {
+func normalizeOptions(value any) []PaymentOption {
 	switch typed := value.(type) {
-	case paymentOption:
-		return []paymentOption{typed}
-	case []paymentOption:
+	case PaymentOption:
+		return []PaymentOption{typed}
+	case []PaymentOption:
 		return typed
 	case map[string]any:
-		return []paymentOption{optionFromMap(typed)}
+		return []PaymentOption{optionFromMap(typed)}
 	case []any:
-		var out []paymentOption
+		var out []PaymentOption
 		for _, item := range typed {
 			if mapped, ok := item.(map[string]any); ok {
 				out = append(out, optionFromMap(mapped))
@@ -529,7 +549,7 @@ func normalizeOptions(value any) []paymentOption {
 	}
 }
 
-func optionFromMap(value map[string]any) paymentOption {
+func optionFromMap(value map[string]any) PaymentOption {
 	timeout := 0
 	switch typed := value["maxTimeoutSeconds"].(type) {
 	case float64:
@@ -538,7 +558,7 @@ func optionFromMap(value map[string]any) paymentOption {
 		timeout = typed
 	}
 	extra, _ := value["extra"].(map[string]any)
-	return paymentOption{
+	return PaymentOption{
 		Scheme:            stringOr(value["scheme"]),
 		Network:           stringOr(value["network"]),
 		PayTo:             stringOr(value["payTo"]),
@@ -601,9 +621,9 @@ func routeToMap(route RouteConfig) map[string]any {
 
 func acceptsToAny(value any) any {
 	switch typed := value.(type) {
-	case paymentOption:
+	case PaymentOption:
 		return optionToMap(typed)
-	case []paymentOption:
+	case []PaymentOption:
 		var out []any
 		for _, option := range typed {
 			out = append(out, optionToMap(option))
@@ -614,7 +634,7 @@ func acceptsToAny(value any) any {
 	}
 }
 
-func optionToMap(option paymentOption) map[string]any {
+func optionToMap(option PaymentOption) map[string]any {
 	out := map[string]any{
 		"scheme":  option.Scheme,
 		"network": option.Network,
