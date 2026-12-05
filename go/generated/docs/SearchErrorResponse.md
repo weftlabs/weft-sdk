@@ -5,6 +5,7 @@
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **Error** | **string** | Stable error code. |
+**Message** | Pointer to **string** | Human-readable reason. Present for &#x60;CATALOG_UNAVAILABLE&#x60;. | [optional]
 **Details** | Pointer to **map[string]interface{}** | Optional context. Shape varies by error code. | [optional]
 
 ## Methods
@@ -45,6 +46,31 @@ and a boolean to check if the value has been set.
 
 SetError sets Error field to given value.
 
+
+### GetMessage
+
+`func (o *SearchErrorResponse) GetMessage() string`
+
+GetMessage returns the Message field if non-nil, zero value otherwise.
+
+### GetMessageOk
+
+`func (o *SearchErrorResponse) GetMessageOk() (*string, bool)`
+
+GetMessageOk returns a tuple with the Message field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetMessage
+
+`func (o *SearchErrorResponse) SetMessage(v string)`
+
+SetMessage sets Message field to given value.
+
+### HasMessage
+
+`func (o *SearchErrorResponse) HasMessage() bool`
+
+HasMessage returns a boolean if a field has been set.
 
 ### GetDetails
 

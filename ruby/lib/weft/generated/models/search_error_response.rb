@@ -14,10 +14,13 @@ require 'date'
 require 'time'
 
 module Weft
-  # Bespoke error envelope returned by `/api/v1/search` for `422`, `502`, and `500` responses. It differs from the standard `ErrorResponse` envelope (no nested `code`/`message`/`request_id`); SDK clients should handle both shapes for this endpoint until the controller is migrated to the standard envelope.
+  # Bespoke error envelope returned by `/api/v1/search` for `422`, `502`, `503`, and `500` responses. It differs from the standard `ErrorResponse` envelope (no nested `code`/`message`/`request_id`); SDK clients should handle both shapes for this endpoint until the controller is migrated to the standard envelope.
   class SearchErrorResponse < ApiModelBase
     # Stable error code.
     attr_accessor :error
+
+    # Human-readable reason. Present for `CATALOG_UNAVAILABLE`.
+    attr_accessor :message
 
     # Optional context. Shape varies by error code.
     attr_accessor :details
@@ -48,6 +51,7 @@ module Weft
     def self.attribute_map
       {
         :'error' => :'error',
+        :'message' => :'message',
         :'details' => :'details'
       }
     end
@@ -66,6 +70,7 @@ module Weft
     def self.openapi_types
       {
         :'error' => :'String',
+        :'message' => :'String',
         :'details' => :'Hash<String, Object>'
       }
     end
@@ -98,6 +103,10 @@ module Weft
         self.error = nil
       end
 
+      if attributes.key?(:'message')
+        self.message = attributes[:'message']
+      end
+
       if attributes.key?(:'details')
         if (value = attributes[:'details']).is_a?(Hash)
           self.details = value
@@ -122,7 +131,7 @@ module Weft
     def valid?
       warn '[DEPRECATED] the `valid?` method is obsolete'
       return false if @error.nil?
-      error_validator = EnumAttributeValidator.new('String', ["INVALID_QUERY", "INVALID_MAX_RESULTS", "INVALID_FILTERS", "INVALID_VIEW", "UNKNOWN_PARAMETER", "SEARCH_UPSTREAM_ERROR", "SEARCH_BACKEND_MISCONFIGURED"])
+      error_validator = EnumAttributeValidator.new('String', ["INVALID_QUERY", "INVALID_MAX_RESULTS", "INVALID_FILTERS", "INVALID_VIEW", "UNKNOWN_PARAMETER", "SEARCH_UPSTREAM_ERROR", "SEARCH_BACKEND_MISCONFIGURED", "CATALOG_UNAVAILABLE"])
       return false unless error_validator.valid?(@error)
       true
     end
@@ -130,7 +139,7 @@ module Weft
     # Custom attribute writer method checking allowed values (enum).
     # @param [Object] error Object to be assigned
     def error=(error)
-      validator = EnumAttributeValidator.new('String', ["INVALID_QUERY", "INVALID_MAX_RESULTS", "INVALID_FILTERS", "INVALID_VIEW", "UNKNOWN_PARAMETER", "SEARCH_UPSTREAM_ERROR", "SEARCH_BACKEND_MISCONFIGURED"])
+      validator = EnumAttributeValidator.new('String', ["INVALID_QUERY", "INVALID_MAX_RESULTS", "INVALID_FILTERS", "INVALID_VIEW", "UNKNOWN_PARAMETER", "SEARCH_UPSTREAM_ERROR", "SEARCH_BACKEND_MISCONFIGURED", "CATALOG_UNAVAILABLE"])
       unless validator.valid?(error)
         fail ArgumentError, "invalid value for \"error\", must be one of #{validator.allowable_values}."
       end
@@ -143,6 +152,7 @@ module Weft
       return true if self.equal?(o)
       self.class == o.class &&
           error == o.error &&
+          message == o.message &&
           details == o.details
     end
 
@@ -155,7 +165,7 @@ module Weft
     # Calculates hash code according to all attributes.
     # @return [Integer] Hash code
     def hash
-      [error, details].hash
+      [error, message, details].hash
     end
 
     # Builds the object from hash

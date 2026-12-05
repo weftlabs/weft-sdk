@@ -19,10 +19,12 @@ import (
 // checks if the SearchErrorResponse type satisfies the MappedNullable interface at compile time
 var _ MappedNullable = &SearchErrorResponse{}
 
-// SearchErrorResponse Bespoke error envelope returned by `/api/v1/search` for `422`, `502`, and `500` responses. It differs from the standard `ErrorResponse` envelope (no nested `code`/`message`/`request_id`); SDK clients should handle both shapes for this endpoint until the controller is migrated to the standard envelope.
+// SearchErrorResponse Bespoke error envelope returned by `/api/v1/search` for `422`, `502`, `503`, and `500` responses. It differs from the standard `ErrorResponse` envelope (no nested `code`/`message`/`request_id`); SDK clients should handle both shapes for this endpoint until the controller is migrated to the standard envelope.
 type SearchErrorResponse struct {
 	// Stable error code.
 	Error string `json:"error"`
+	// Human-readable reason. Present for `CATALOG_UNAVAILABLE`.
+	Message *string `json:"message,omitempty"`
 	// Optional context. Shape varies by error code.
 	Details map[string]interface{} `json:"details,omitempty"`
 }
@@ -71,6 +73,38 @@ func (o *SearchErrorResponse) SetError(v string) {
 	o.Error = v
 }
 
+// GetMessage returns the Message field value if set, zero value otherwise.
+func (o *SearchErrorResponse) GetMessage() string {
+	if o == nil || IsNil(o.Message) {
+		var ret string
+		return ret
+	}
+	return *o.Message
+}
+
+// GetMessageOk returns a tuple with the Message field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *SearchErrorResponse) GetMessageOk() (*string, bool) {
+	if o == nil || IsNil(o.Message) {
+		return nil, false
+	}
+	return o.Message, true
+}
+
+// HasMessage returns a boolean if a field has been set.
+func (o *SearchErrorResponse) HasMessage() bool {
+	if o != nil && !IsNil(o.Message) {
+		return true
+	}
+
+	return false
+}
+
+// SetMessage gets a reference to the given string and assigns it to the Message field.
+func (o *SearchErrorResponse) SetMessage(v string) {
+	o.Message = &v
+}
+
 // GetDetails returns the Details field value if set, zero value otherwise.
 func (o *SearchErrorResponse) GetDetails() map[string]interface{} {
 	if o == nil || IsNil(o.Details) {
@@ -114,6 +148,9 @@ func (o SearchErrorResponse) MarshalJSON() ([]byte, error) {
 func (o SearchErrorResponse) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	toSerialize["error"] = o.Error
+	if !IsNil(o.Message) {
+		toSerialize["message"] = o.Message
+	}
 	if !IsNil(o.Details) {
 		toSerialize["details"] = o.Details
 	}

@@ -98,6 +98,7 @@ class SearchApi:
             '422': "SearchErrorResponse",
             '429': "RateLimitResponse",
             '502': "SearchErrorResponse",
+            '503': "SearchErrorResponse",
             '500': "SearchErrorResponse",
         }
         response_data = self.api_client.call_api(
@@ -172,6 +173,7 @@ class SearchApi:
             '422': "SearchErrorResponse",
             '429': "RateLimitResponse",
             '502': "SearchErrorResponse",
+            '503': "SearchErrorResponse",
             '500': "SearchErrorResponse",
         }
         response_data = self.api_client.call_api(
@@ -246,6 +248,7 @@ class SearchApi:
             '422': "SearchErrorResponse",
             '429': "RateLimitResponse",
             '502': "SearchErrorResponse",
+            '503': "SearchErrorResponse",
             '500': "SearchErrorResponse",
         }
         response_data = self.api_client.call_api(
