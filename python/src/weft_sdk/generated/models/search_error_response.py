@@ -24,17 +24,18 @@ from typing_extensions import Self
 
 class SearchErrorResponse(BaseModel):
     """
-    Bespoke error envelope returned by `/api/v1/search` for `422`, `502`, and `500` responses. It differs from the standard `ErrorResponse` envelope (no nested `code`/`message`/`request_id`); SDK clients should handle both shapes for this endpoint until the controller is migrated to the standard envelope.
+    Bespoke error envelope returned by `/api/v1/search` for `422`, `502`, `503`, and `500` responses. It differs from the standard `ErrorResponse` envelope (no nested `code`/`message`/`request_id`); SDK clients should handle both shapes for this endpoint until the controller is migrated to the standard envelope.
     """ # noqa: E501
     error: StrictStr = Field(description="Stable error code.")
+    message: Optional[StrictStr] = Field(default=None, description="Human-readable reason. Present for `CATALOG_UNAVAILABLE`.")
     details: Optional[Dict[str, Any]] = Field(default=None, description="Optional context. Shape varies by error code.")
-    __properties: ClassVar[List[str]] = ["error", "details"]
+    __properties: ClassVar[List[str]] = ["error", "message", "details"]
 
     @field_validator('error')
     def error_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['INVALID_QUERY', 'INVALID_MAX_RESULTS', 'INVALID_FILTERS', 'INVALID_VIEW', 'UNKNOWN_PARAMETER', 'SEARCH_UPSTREAM_ERROR', 'SEARCH_BACKEND_MISCONFIGURED']):
-            raise ValueError("must be one of enum values ('INVALID_QUERY', 'INVALID_MAX_RESULTS', 'INVALID_FILTERS', 'INVALID_VIEW', 'UNKNOWN_PARAMETER', 'SEARCH_UPSTREAM_ERROR', 'SEARCH_BACKEND_MISCONFIGURED')")
+        if value not in set(['INVALID_QUERY', 'INVALID_MAX_RESULTS', 'INVALID_FILTERS', 'INVALID_VIEW', 'UNKNOWN_PARAMETER', 'SEARCH_UPSTREAM_ERROR', 'SEARCH_BACKEND_MISCONFIGURED', 'CATALOG_UNAVAILABLE']):
+            raise ValueError("must be one of enum values ('INVALID_QUERY', 'INVALID_MAX_RESULTS', 'INVALID_FILTERS', 'INVALID_VIEW', 'UNKNOWN_PARAMETER', 'SEARCH_UPSTREAM_ERROR', 'SEARCH_BACKEND_MISCONFIGURED', 'CATALOG_UNAVAILABLE')")
         return value
 
     model_config = ConfigDict(
@@ -89,6 +90,7 @@ class SearchErrorResponse(BaseModel):
 
         _obj = cls.model_validate({
             "error": obj.get("error"),
+            "message": obj.get("message"),
             "details": obj.get("details")
         })
         return _obj

@@ -698,6 +698,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SearchErrorResponse"
+        "503":
+          description: |
+            The curated catalog is not available (`CATALOG_UNAVAILABLE`): no
+            catalog snapshot is active. Retry later. Never cached.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchErrorResponse"
+            text/markdown:
+              schema:
+                type: string
+                description: "The same message as plain text, for `Accept: text/markdown`."
         "500":
           description: Internal server error
           content:
@@ -3203,7 +3215,7 @@ components:
       required: [error]
       description: |
         Bespoke error envelope returned by `/api/v1/search` for `422`, `502`,
-        and `500` responses. It differs from the standard `ErrorResponse`
+        `503`, and `500` responses. It differs from the standard `ErrorResponse`
         envelope (no nested `code`/`message`/`request_id`); SDK clients
         should handle both shapes for this endpoint until the controller
         is migrated to the standard envelope.
@@ -3219,6 +3231,10 @@ components:
             - UNKNOWN_PARAMETER
             - SEARCH_UPSTREAM_ERROR
             - SEARCH_BACKEND_MISCONFIGURED
+            - CATALOG_UNAVAILABLE
+        message:
+          type: string
+          description: Human-readable reason. Present for `CATALOG_UNAVAILABLE`.
         details:
           type: object
           additionalProperties: true

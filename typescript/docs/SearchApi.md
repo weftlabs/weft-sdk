@@ -81,6 +81,7 @@ example().catch(console.error);
 | **422** | Invalid request — empty/missing &#x60;query&#x60;, out-of-range &#x60;max_results&#x60;, an unknown top-level parameter, invalid &#x60;filters&#x60; (unknown filter key/operator, bad enum value, or a sub-filter without exactly one operator), or an invalid &#x60;view&#x60; (unknown value, &#x60;Accept: text/markdown&#x60;, or a backend without the compact view). See the &#x60;error&#x60; code.  |  -  |
 | **429** | Bootstrap search rate limit exceeded |  -  |
 | **502** | Search service unavailable |  -  |
+| **503** | The curated catalog is not available (&#x60;CATALOG_UNAVAILABLE&#x60;): no catalog snapshot is active. Retry later. Never cached.  |  -  |
 | **500** | Internal server error |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)

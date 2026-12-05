@@ -15,7 +15,7 @@
 import { mapValues } from '../runtime';
 /**
  * Bespoke error envelope returned by `/api/v1/search` for `422`, `502`,
- * and `500` responses. It differs from the standard `ErrorResponse`
+ * `503`, and `500` responses. It differs from the standard `ErrorResponse`
  * envelope (no nested `code`/`message`/`request_id`); SDK clients
  * should handle both shapes for this endpoint until the controller
  * is migrated to the standard envelope.
@@ -30,6 +30,12 @@ export interface SearchErrorResponse {
      * @memberof SearchErrorResponse
      */
     error: SearchErrorResponseErrorEnum;
+    /**
+     * Human-readable reason. Present for `CATALOG_UNAVAILABLE`.
+     * @type {string}
+     * @memberof SearchErrorResponse
+     */
+    message?: string;
     /**
      * Optional context. Shape varies by error code.
      * @type {{ [key: string]: any; }}
@@ -49,7 +55,8 @@ export const SearchErrorResponseErrorEnum = {
     InvalidView: 'INVALID_VIEW',
     UnknownParameter: 'UNKNOWN_PARAMETER',
     SearchUpstreamError: 'SEARCH_UPSTREAM_ERROR',
-    SearchBackendMisconfigured: 'SEARCH_BACKEND_MISCONFIGURED'
+    SearchBackendMisconfigured: 'SEARCH_BACKEND_MISCONFIGURED',
+    CatalogUnavailable: 'CATALOG_UNAVAILABLE'
 } as const;
 export type SearchErrorResponseErrorEnum = typeof SearchErrorResponseErrorEnum[keyof typeof SearchErrorResponseErrorEnum];
 
@@ -73,6 +80,7 @@ export function SearchErrorResponseFromJSONTyped(json: any, ignoreDiscriminator:
     return {
 
         'error': json['error'],
+        'message': json['message'] == null ? undefined : json['message'],
         'details': json['details'] == null ? undefined : json['details'],
     };
 }
@@ -89,6 +97,7 @@ export function SearchErrorResponseToJSONTyped(value?: SearchErrorResponse | nul
     return {
 
         'error': value['error'],
+        'message': value['message'],
         'details': value['details'],
     };
 }
