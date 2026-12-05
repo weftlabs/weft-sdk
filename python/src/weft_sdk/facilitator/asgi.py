@@ -10,11 +10,12 @@ import asyncio
 import json
 import threading
 import time
-from collections.abc import Awaitable, Callable, Mapping
-from typing import Any, cast
+import warnings
+from collections.abc import Awaitable, Callable, Mapping, MutableMapping, Sequence
+from typing import Any, cast, overload
 from urllib.parse import parse_qs
 
-from x402.http import x402HTTPResourceServer
+from x402.http import PaywallConfig, PaywallProvider, x402HTTPResourceServer
 from x402.http.constants import SETTLEMENT_OVERRIDES_HEADER
 from x402.http.types import HTTPProcessResult, HTTPRequestContext, HTTPTransportContext
 from x402.schemas.hooks import VerifiedPaymentCancellationReason, VerifiedPaymentCancelOptions
@@ -24,7 +25,7 @@ from .client import WeftFacilitatorConfig, create_facilitator_client
 from .extensions import register_dynamic_extensions
 from .handshake import ADAPTER_NAME, build_facilitator_auth_headers, note_middleware_construction
 from .product import apply_product_identity
-from .replay import payment_resume_candidate, resume_payment_result
+from .replay import ResumeVerifiedPayment, payment_resume_candidate, resume_payment_result
 from .settlement import (
     SETTLEMENT_HTTP_METHOD,
     before_handler_flow,
@@ -44,6 +45,16 @@ Message = dict[str, Any]
 Receive = Callable[[], Awaitable[Message]]
 Send = Callable[[Message], Awaitable[None]]
 ASGIApp = Callable[[Scope, Receive, Send], Awaitable[None]]
+# Starlette and other frameworks type ASGI messages as MutableMapping.
+_MutableMessage = MutableMapping[str, Any]
+MutableMappingASGIApp = Callable[
+    [
+        _MutableMessage,
+        Callable[[], Awaitable[_MutableMessage]],
+        Callable[[_MutableMessage], Awaitable[None]],
+    ],
+    Awaitable[None],
+]
 
 
 class _ASGIAdapter:
@@ -106,6 +117,44 @@ def _config_value(config: Mapping[str, Any] | None, *names: str, default: Any = 
         if name in config and config[name] is not None:
             return config[name]
     return default
+
+
+# Each keyword option and the config keys that give the same option today.
+_OPTION_KEYS: dict[str, tuple[str, ...]] = {
+    "api_key": ("api_key", "apiKey"),
+    "facilitator": ("facilitator",),
+    "schemes": ("schemes",),
+    "paywall": ("paywall",),
+    "paywall_config": ("paywall_config", "paywallConfig"),
+    "sync_facilitator_on_start": ("sync_facilitator_on_start", "syncFacilitatorOnStart"),
+    "resume_verified_payment": ("resume_verified_payment", "resumeVerifiedPayment"),
+    "name": ("name",),
+    "type": ("type",),
+    "tags": ("tags",),
+    "icon_url": ("icon_url", "iconUrl"),
+    "product_id": ("product_id", "productId"),
+    "manifest_hash": ("manifest_hash", "manifestHash"),
+    "dimensions": ("dimensions",),
+}
+
+
+def _merge_options(config: Mapping[str, Any] | None, options: Mapping[str, Any]) -> dict[str, Any]:
+    """Merge keyword options into the legacy config.
+
+    Only ``None`` means "not given". A falsy keyword (``False``, ``[]``) is
+    given. An option given both ways is a ``TypeError``.
+    """
+
+    merged = dict(config or {})
+    for option, value in options.items():
+        if value is None:
+            continue
+        for key in _OPTION_KEYS[option]:
+            if merged.get(key) is not None:
+                raise TypeError(f"{option} is given twice: as a keyword and as config[{key!r}]")
+            merged.pop(key, None)
+        merged[option] = value
+    return merged
 
 
 def _header_value(headers: list[tuple[bytes, bytes]], name: str) -> str | None:
@@ -227,23 +276,65 @@ class WeftASGIMiddleware:
     """ASGI middleware that requires x402 payment for the configured routes.
 
     ``routes`` uses the same shape as the TypeScript middleware: a path map or
-    one route object. Product fields on ``config`` are applied to every
-    protected route.
+    one route object. Options are keyword arguments, and the product fields
+    (``name``, ``type``, ``tags``, ``icon_url``, ``product_id``,
+    ``manifest_hash``, ``dimensions``) are applied to every protected route.
+    The ``config`` Mapping still works but is deprecated.
     """
 
     def __init__(
         self,
-        app: ASGIApp,
+        app: ASGIApp | MutableMappingASGIApp,
         routes: Mapping[str, Any] | None = None,
         config: Mapping[str, Any] | None = None,
         *,
         routes_config: Mapping[str, Any] | None = None,
+        api_key: str | None = None,
+        facilitator: WeftFacilitatorConfig | None = None,
+        schemes: Sequence[Any] | None = None,
+        paywall: PaywallProvider | None = None,
+        paywall_config: PaywallConfig | None = None,
+        sync_facilitator_on_start: bool | None = None,
+        resume_verified_payment: ResumeVerifiedPayment | None = None,
+        name: str | None = None,
+        type: str | None = None,
+        tags: list[str] | None = None,
+        icon_url: str | None = None,
+        product_id: str | None = None,
+        manifest_hash: str | None = None,
+        dimensions: list[str] | None = None,
     ) -> None:
-        self.app = app
+        # ASGI servers pass dict messages, which both app shapes accept.
+        self.app = cast(ASGIApp, app)
         route_map = routes if routes is not None else routes_config
         if route_map is None:
             raise TypeError("routes is required")
-        self._config = dict(config or {})
+        if config is not None:
+            warnings.warn(
+                "the WeftASGIMiddleware config Mapping is deprecated; "
+                "pass each option as a keyword argument",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+        self._config = _merge_options(
+            config,
+            {
+                "api_key": api_key,
+                "facilitator": facilitator,
+                "schemes": schemes,
+                "paywall": paywall,
+                "paywall_config": paywall_config,
+                "sync_facilitator_on_start": sync_facilitator_on_start,
+                "resume_verified_payment": resume_verified_payment,
+                "name": name,
+                "type": type,
+                "tags": tags,
+                "icon_url": icon_url,
+                "product_id": product_id,
+                "manifest_hash": manifest_hash,
+                "dimensions": dimensions,
+            },
+        )
         facilitator = _config_value(self._config, "facilitator")
         facilitator_config: WeftFacilitatorConfig | None = (
             dict(facilitator) if isinstance(facilitator, Mapping) else None
@@ -297,7 +388,21 @@ class WeftASGIMiddleware:
         else:
             self._boot_done.set()
 
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+    # Two typed shapes, so the wrapper fits where a dict-typed ASGI app is
+    # expected and where Starlette expects its MutableMapping-typed app
+    # (``starlette.types.ASGIApp``, ``Mount``). At runtime both are dicts.
+    @overload
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None: ...
+
+    @overload
+    async def __call__(
+        self,
+        scope: _MutableMessage,
+        receive: Callable[[], Awaitable[_MutableMessage]],
+        send: Callable[[_MutableMessage], Awaitable[None]],
+    ) -> None: ...
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
         if scope.get("type") != "http":
             await self.app(scope, receive, send)
             return
@@ -567,13 +672,51 @@ class WeftASGIMiddleware:
 
 
 def weft_payment_middleware(
-    app: ASGIApp,
-    routes: Mapping[str, Any],
+    app: ASGIApp | MutableMappingASGIApp,
+    routes: Mapping[str, Any] | None = None,
     config: Mapping[str, Any] | None = None,
+    *,
+    routes_config: Mapping[str, Any] | None = None,
+    api_key: str | None = None,
+    facilitator: WeftFacilitatorConfig | None = None,
+    schemes: Sequence[Any] | None = None,
+    paywall: PaywallProvider | None = None,
+    paywall_config: PaywallConfig | None = None,
+    sync_facilitator_on_start: bool | None = None,
+    resume_verified_payment: ResumeVerifiedPayment | None = None,
+    name: str | None = None,
+    type: str | None = None,
+    tags: list[str] | None = None,
+    icon_url: str | None = None,
+    product_id: str | None = None,
+    manifest_hash: str | None = None,
+    dimensions: list[str] | None = None,
 ) -> WeftASGIMiddleware:
-    """Wrap an ASGI app with Weft payment protection."""
+    """Wrap an ASGI app with Weft payment protection.
 
-    return WeftASGIMiddleware(app, routes, config)
+    Takes the same keyword options as :class:`WeftASGIMiddleware`.
+    """
+
+    return WeftASGIMiddleware(
+        app,
+        routes,
+        config,
+        routes_config=routes_config,
+        api_key=api_key,
+        facilitator=facilitator,
+        schemes=schemes,
+        paywall=paywall,
+        paywall_config=paywall_config,
+        sync_facilitator_on_start=sync_facilitator_on_start,
+        resume_verified_payment=resume_verified_payment,
+        name=name,
+        type=type,
+        tags=tags,
+        icon_url=icon_url,
+        product_id=product_id,
+        manifest_hash=manifest_hash,
+        dimensions=dimensions,
+    )
 
 
 def _result_type(result: Any) -> str | None:
