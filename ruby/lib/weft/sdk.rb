@@ -1,6 +1,6 @@
 module Weft
   module SDK
-    VERSION = '0.32.17'
+    VERSION = '0.32.18'
   end
 end
 
