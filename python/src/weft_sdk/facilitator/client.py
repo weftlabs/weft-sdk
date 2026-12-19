@@ -14,6 +14,7 @@ import re
 import threading
 import time
 from collections.abc import Callable, Mapping
+from contextvars import ContextVar
 from typing import Any, cast
 from urllib.parse import urlsplit
 
@@ -194,6 +195,16 @@ def _merged_create_headers(
     return create_headers
 
 
+# x402 2.31 drops the HTTP status when converting structured errors to
+# SettleError. Keep it local to the current settle, even on a shared client.
+_settle_status: ContextVar[int | None] = ContextVar("weft_settle_status", default=None)
+
+
+async def _record_settle_status(response: httpx.Response) -> None:
+    if _settle_status.get() is not None:
+        _settle_status.set(response.status_code)
+
+
 def _settle_failure(error: ValueError) -> Exception | None:
     """Reclassify a 503 settle the way the TypeScript client does."""
 
@@ -295,12 +306,22 @@ class FacilitatorClient(HTTPFacilitatorClient):
         if method:
             payload_dict["httpMethod"] = method
         requirements_dict = requirements.model_dump(by_alias=True, exclude_none=True)
+        hooks = self._get_async_client().event_hooks["response"]
+        if _record_settle_status not in hooks:
+            hooks.append(_record_settle_status)
+        token = _settle_status.set(0)
         try:
             return await self._settle_http(
                 payload.x402_version,
                 payload_dict,
                 requirements_dict,
             )
+        except SettleError as error:
+            if _settle_status.get() != 503 or (
+                error.error_reason == "settlement_pending" and error.transaction
+            ):
+                raise
+            raise FacilitatorUnavailableError() from error
         except ValueError as error:
             classified = _settle_failure(error)
             if classified is not None:
@@ -308,6 +329,8 @@ class FacilitatorClient(HTTPFacilitatorClient):
             raise
         except httpx.TransportError as error:
             raise FacilitatorUnavailableError() from error
+        finally:
+            _settle_status.reset(token)
 
 
 def create_facilitator_client(
