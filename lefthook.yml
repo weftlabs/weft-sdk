@@ -7,7 +7,7 @@ pre-commit:
     sdk-eslint:
       root: "typescript/"
       glob: "typescript/**/*.{ts,js,mjs}"
-      run: mise exec -- pnpm exec eslint {staged_files}
+      run: mise exec -- bun --bun run eslint {staged_files}
       fail_text: "Run the TypeScript SDK ESLint fixer"
     python-ruff:
       glob: "python/**/*.py"
