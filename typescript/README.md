@@ -322,8 +322,9 @@ app.listen(port, () => {
 
 <!-- example:charge-api.mjs:end -->
 
-`weftPaymentMiddlewareHono` is the Hono equivalent and takes the same
-configuration:
+For Hono, install `hono@4` alongside the SDK and `@x402/evm`.
+`weftPaymentMiddlewareHono` takes the same configuration as the Express
+middleware. It requires a writable `Context.header`, which Hono 5 removed.
 
 <!-- example:charge-api-hono.mjs:start -->
 

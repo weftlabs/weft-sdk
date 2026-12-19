@@ -250,7 +250,7 @@ try {
       "--ignore-scripts",
       `file:${archive}`,
       "express",
-      "hono",
+      "hono@4",
       "@x402/evm",
     ],
     { cwd: temporaryDirectory },
