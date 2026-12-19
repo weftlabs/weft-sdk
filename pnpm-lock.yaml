@@ -41,6 +41,9 @@ importers:
       hono:
         specifier: ^4.13.20
         version: 4.13.20
+      hono5:
+        specifier: npm:hono@5.0.3
+        version: hono@5.0.3
       prettier:
         specifier: 3.10.1
         version: 3.10.1
@@ -1096,6 +1099,10 @@ packages:
   hono@4.13.20:
     resolution: {integrity: sha512-xo6gecEJQ+CjTtOUUbcLHE8CdRKMeF4qITe+DT+OhFnSUmZR/ZBa9XavAfiGh4HlukmlaHFdaK4dz5tkTYFNmA==}
     engines: {node: '>=16.9.0'}
+
+  hono@5.0.3:
+    resolution: {integrity: sha512-2xMH6gh8+aX9cAOtx+IflNZIwEHP5tvs7ENACWW07kyAIAdSqKl3XkfcTvZLfIgmAuPvhOSVcCW6toMOMpHANw==}
+    engines: {node: '>=22.12.0'}
 
   hookified@1.15.1:
     resolution: {integrity: sha512-MvG/clsADq1GPM2KGo2nyfaWVyn9naPiXrqIe4jYjXNZQt238kWyOGrsyc/DmRAQ+Re6yeo6yX/yoNCG5KAEVg==}
@@ -2587,6 +2594,8 @@ snapshots:
       function-bind: 1.1.2
 
   hono@4.13.20: {}
+
+  hono@5.0.3: {}
 
   hookified@1.15.1: {}
 
