@@ -128,6 +128,17 @@ The `@typescript/native` alias supplies TypeScript 7's `tsc`; the compatibility
 package supplies `tsc6`. Vitest 5 runs on the repository's Node 24 toolchain.
 These development dependencies do not change the published SDK's Node support.
 
+The root `inventory:check`, `lint:check` and `format:check` scripts use Bun
+1.4.5. The Git hooks use the same runtime for those checks. The preload
+checks the running process against the Mise pin and logs each entry point.
+Keep using pnpm for installs so the workspace lockfile, integrity checks,
+24-hour release age and trust policy apply. Bun auto-install is disabled
+for these checks.
+
+Source consumers can still run `pnpm install --frozen-lockfile` followed by
+`pnpm run build` with Node and pnpm alone. Tests, packed quickstarts and npm
+publishing also stay on Node.
+
 No Weft account, API key, wallet key or provider credential is needed for
 source installation, builds or unit tests. Use a credential-free environment;
 do not copy active account configuration into the checkout. Tool/dependency
@@ -157,6 +168,7 @@ Build the source packages and run the TypeScript unit checks:
 ```sh
 pnpm run build
 pnpm --filter @weftlabs/sdk run test:unit
+pnpm run check
 ```
 
 [package.json](package.json) owns the build and broader `check` commands.
