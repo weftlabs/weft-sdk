@@ -382,8 +382,9 @@ describe("a route extension callback lands on the 402 challenge", () => {
   });
 
   it("ships the same way through the Hono middleware", async () => {
+    const resolve = vi.fn(fromBody);
     const middleware = weftPaymentMiddlewareHono(
-      routesWith(fromBody),
+      routesWith(resolve),
       baseConfig,
     );
 
@@ -392,13 +393,23 @@ describe("a route extension callback lands on the 402 challenge", () => {
       headers: {},
       body: undefined,
     };
+    const params: Record<string, string | undefined> = {
+      empty: "",
+      model: "flux",
+      missing: undefined,
+    };
+    function query(): typeof params;
+    function query(name: string): string | undefined;
+    function query(name?: string) {
+      return name === undefined ? params : params[name];
+    }
     const c = {
       req: {
         method: "POST",
         path: "/v1/generate",
         url: "https://api.acme.test/v1/generate",
         header: () => undefined,
-        query: (() => ({})) as never,
+        query,
         json: async () => ({ model: "flux", max_tokens: 512 }),
       },
       res: undefined as Response | undefined,
@@ -416,6 +427,12 @@ describe("a route extension callback lands on the 402 challenge", () => {
     };
     await middleware(c, async () => undefined);
 
+    const { adapter } = resolve.mock.calls[0][0];
+    expect(adapter.getQueryParams?.()).toStrictEqual({
+      empty: "",
+      model: "flux",
+    });
+    expect(adapter.getQueryParam?.("missing")).toBeUndefined();
     const challenge = decodeChallenge(captured);
     expect(challenge.extensions?.[KEY]).toEqual({
       info: { model: "flux", max_tokens: 512 },

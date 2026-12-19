@@ -37,7 +37,7 @@ interface HonoRequest {
   path: string;
   url: string;
   header(name: string): string | undefined;
-  query(): Record<string, string>;
+  query(): Record<string, string | undefined>;
   query(name: string): string | undefined;
   json(): Promise<unknown>;
 }
@@ -51,7 +51,7 @@ interface HonoContext {
     value: string | undefined,
     options?: { append?: boolean },
   ): void;
-  html(body: string, status?: number): Response;
+  html(body: string, status?: number): Response | Promise<Response>;
   json(body: unknown, status?: number): Response;
 }
 
@@ -134,7 +134,7 @@ class HonoAdapter implements HTTPAdapter {
     const query = this.c.req.query();
     const result: Record<string, string | string[]> = {};
     for (const [key, value] of Object.entries(query)) {
-      result[key] = value;
+      if (value !== undefined) result[key] = value;
     }
     return result;
   }

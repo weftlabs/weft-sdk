@@ -48,7 +48,7 @@
     }
   },
   "scripts": {
-    "build": "pnpm run typecheck && tsup",
+    "build": "pnpm run typecheck && tsup && tsc --ignoreConfig --strict --noEmit --target ES2022 --module NodeNext --types node tests/consumer-types/hono.mts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:unit": "vitest run",
@@ -89,6 +89,7 @@
     "express": "^5.3.0",
     "fast-check": "^4.11.0",
     "hono": "^4.13.20",
+    "hono5": "npm:hono@5.0.3",
     "prettier": "3.10.1",
     "tsup": "^9.0.0",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
