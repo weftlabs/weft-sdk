@@ -24,6 +24,7 @@ import {
 import { safeBase64Encode } from "@x402/core/utils";
 import express from "express";
 import { Hono } from "hono";
+import { Hono as Hono5 } from "hono5";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { weftPaymentMiddleware } from "../src/facilitator/middleware/express";
 import { weftPaymentMiddlewareHono } from "../src/facilitator/middleware/hono";
@@ -1954,10 +1955,71 @@ describe("successful response privacy", () => {
       expect(get(SETTLEMENT_OVERRIDES_HEADER)).toBeFalsy();
     },
   );
+});
+
+describe.each([
+  ["Hono 4", Hono],
+  ["Hono 5", Hono5],
+] as const)("%s payment lifecycle", (_version, App) => {
+  it.each(["missing", "invalid"])(
+    "rejects a %s payment before the handler",
+    async (kind) => {
+      stubFacilitator(true, false);
+      const app = new App();
+      app.use("/quote", weftPaymentMiddlewareHono(routes(), config()) as never);
+      const handler = vi.fn(() => new Response("paid"));
+      app.get("/quote", handler);
+
+      const response = await app.request("https://api.acme.test/quote", {
+        headers:
+          kind === "missing" ? {} : { "payment-signature": paymentHeader() },
+      });
+
+      expect(response.status).toBe(402);
+      expect(handler).not.toHaveBeenCalled();
+      expect(verifyCalls).toBe(kind === "missing" ? 0 : 1);
+      expect(settleBodies).toHaveLength(0);
+    },
+  );
+
+  it("keeps only error headers when the verified handler throws", async () => {
+    stubFacilitator();
+    const app = new App();
+    const routeError = new Error("route failed");
+    let handledError: Error | undefined;
+    app.onError((error, c) => {
+      handledError = error;
+      c.header("X-Result", "failed");
+      return c.text("failed", 500);
+    });
+    app.use("/quote", weftPaymentMiddlewareHono(routes(), config()) as never);
+    app.get("/quote", (c) => {
+      c.header("X-Result", "success");
+      c.header("X-Success", "yes");
+      throw routeError;
+    });
+
+    const response = await app.request("https://api.acme.test/quote", {
+      headers: { "payment-signature": paymentHeader() },
+    });
+
+    expect(response.status).toBe(500);
+    expect(handledError).toBe(routeError);
+    expect(await response.text()).toBe("failed");
+    expect(response.headers.get("x-success")).toBeNull();
+    expect(response.headers.get("x-result")).toBe("failed");
+    expect(verifyCalls).toBe(1);
+    expect(settleBodies).toHaveLength(0);
+  });
 
   it("returns exact private headers from a real Hono context", async () => {
     stubFacilitator();
-    const app = new Hono();
+    const app = new App();
+    app.use("/quote", async (c, next) => {
+      const before = Object.getOwnPropertyDescriptor(c, "header");
+      await next();
+      expect(Object.getOwnPropertyDescriptor(c, "header")).toEqual(before);
+    });
     app.use("/quote", weftPaymentMiddlewareHono(routes(), config()) as never);
     app.get("/quote", (c) => {
       c.header(
@@ -1972,6 +2034,13 @@ describe("successful response privacy", () => {
       headers: { "payment-signature": paymentHeader() },
     });
 
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
+    expect(verifyCalls).toBe(1);
+    expect(settleBodies).toHaveLength(1);
+    expect(settleBodies[0]).toMatchObject({
+      paymentRequirements: { amount: METERED_ATOMIC },
+    });
     expect(Object.fromEntries(response.headers)).toEqual({
       "cache-control": "private",
       "content-type": "application/json",

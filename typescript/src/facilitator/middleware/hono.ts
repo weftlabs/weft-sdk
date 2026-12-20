@@ -419,20 +419,34 @@ export function weftPaymentMiddlewareHono(
           throw error;
         };
 
+        // Hono 4 owns a writable method, while Hono 5 inherits a getter.
+        // Shadow it only during dispatch and restore the exact original shape.
+        const descriptor = Object.getOwnPropertyDescriptor(c, "header");
         const originalHeader = c.header;
         const handlerHeaders = new Set<string>();
         const errorHeaders = new Set<string>();
-        c.header = (name, value, options) => {
+        const trackHeader: HonoContext["header"] = (name, value, options) => {
           (c.error ? errorHeaders : handlerHeaders).add(name.toLowerCase());
           originalHeader.call(c, name, value, options);
         };
+        const dispatch = async () => {
+          Object.defineProperty(c, "header", {
+            configurable: true,
+            writable: true,
+            value: trackHeader,
+          });
+          try {
+            await next();
+          } finally {
+            if (descriptor) Object.defineProperty(c, "header", descriptor);
+            else Reflect.deleteProperty(c, "header");
+          }
+        };
         try {
-          await next();
+          await dispatch();
         } catch (error) {
-          c.header = originalHeader;
           await propagateHandlerError(error);
         }
-        c.header = originalHeader;
         if (c.error) {
           const res = c.res ?? new Response();
           const responseHeaders = new Headers(res.headers);
