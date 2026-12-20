@@ -7,7 +7,9 @@ contract. The `weft` command-line client is a separate package:
 [weftlabs/weft-cli](https://github.com/weftlabs/weft-cli).
 
 For a source checkout, start with [local development tools](#local-development-tools).
-The buyer quickstarts below use a real account; they are not local setup checks.
+The buyer quickstart below uses a real account. For seller integrations, see
+[Express and Hono](typescript/README.md#charging-for-your-own-api) or
+[Go net/http](go/README.md#seller-middleware).
 
 ## TypeScript quickstart
 
@@ -65,10 +67,9 @@ For a global CLI installation, uninstall `@weft-labs/cli` before installing
 [`@weftlabs/cli`](https://github.com/weftlabs/weft-cli); both packages provide
 the same `weft` command.
 
-The old packages remain available for existing installations. This scope change
-keeps the shared version at `0.25.0` and does not change the public API. If your
-project uses an older version, check the intervening API changes as part of the
-upgrade.
+Run `npm view @weftlabs/sdk version` to check the latest release before
+upgrading. The version in this checkout follows the synced OpenAPI
+document and can be ahead of the latest published package.
 
 ## Language support
 
@@ -176,8 +177,13 @@ pnpm run check
 checks lint or format staged files only; pre-push runs whole-repo lint and
 format checks plus TypeScript, Python, Ruby and Go unit tests. The Python hook
 uses the installed environment without dependency sync. Run the setup
-commands again after dependency changes. Builds, generated-code checks,
-type checks, quickstarts, and network tests remain in CI.
+commands again after dependency changes.
+
+To check the packed TypeScript buyer and seller examples separately, run
+`pnpm run test:artifacts`. This step is also part of `pnpm run check`. It installs
+dependencies in temporary projects and runs the examples against a local API
+and stub facilitator. It checks authentication, search and payment middleware
+without a real account or settlement.
 
 These packages are libraries, not an API server. Build/unit commands return
 when finished; there is no persistent SDK service to start or stop. Live

@@ -1,6 +1,6 @@
 # `@weftlabs/sdk`
 
-The supported TypeScript client for building buyer applications on Weft.
+Use the TypeScript SDK to search and buy on Weft or [charge for your own API](#charging-for-your-own-api).
 
 ## Get a buyer API key
 
@@ -37,22 +37,35 @@ browser JavaScript.
 
 ## First authenticated search
 
+Save this as `quickstart.mjs` and run `node quickstart.mjs`. Leave
+`WEFT_BASE_URL` unset for the default Weft API. Only override it with a trusted
+endpoint because it receives your buyer key.
+
+<!-- example:quickstart.mjs:start -->
+
 ```js
 import { WeftClient } from "@weftlabs/sdk";
 
 const apiKey = process.env.WEFT_API_KEY;
-if (!apiKey) throw new Error("Set WEFT_API_KEY to a buyer wk_* API key");
+if (!apiKey) {
+  throw new Error("Set WEFT_API_KEY to a buyer wk_* API key");
+}
 
-const weft = new WeftClient({ apiKey });
+const weft = new WeftClient({
+  apiKey,
+  ...(process.env.WEFT_BASE_URL ? { baseUrl: process.env.WEFT_BASE_URL } : {}),
+});
 
 const account = await weft.me();
 const search = await weft.search({ query: "weather data API" });
 
-console.log({ account: account.data, results: search.results });
+console.log(JSON.stringify({ account: account.data, results: search.results }));
 ```
 
-The complete example is shipped as [`examples/quickstart.mjs`](examples/quickstart.mjs)
-and is executed from the packed npm artifact in CI.
+<!-- example:quickstart.mjs:end -->
+
+The npm package includes this file at `examples/quickstart.mjs`. CI runs it
+from the packed artifact against a local API fixture.
 
 ## Bounded paid fetch
 
@@ -322,7 +335,13 @@ app.listen(port, () => {
 
 <!-- example:charge-api.mjs:end -->
 
-For Hono, install `hono@4` alongside the SDK and `@x402/evm`.
+For Hono, install the following dependencies in your project.
+
+```sh
+npm install @weftlabs/sdk @x402/core @x402/evm hono@4
+```
+
+The Hono example exports an app for your runtime to serve.
 `weftPaymentMiddlewareHono` takes the same configuration as the Express
 middleware. It requires a writable `Context.header`, which Hono 5 removed.
 
