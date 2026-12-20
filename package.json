@@ -4,12 +4,13 @@
   "packageManager": "pnpm@10.34.8",
   "scripts": {
     "build": "pnpm --recursive --if-present run build",
-    "check": "node scripts/check-operation-inventory.mjs && ./scripts/test-sdk.sh && pnpm run lint:check && pnpm run format:check && pnpm run test && pnpm run build",
-    "format:check": "pnpm --recursive --if-present run format:check",
-    "hooks:pre-push": "node scripts/check-operation-inventory.mjs && pnpm run lint:check && pnpm run format:check && pnpm --filter @weftlabs/sdk run test:unit",
-    "lint:check": "pnpm --recursive --if-present run lint:check",
+    "check": "pnpm run inventory:check && ./scripts/test-sdk.sh && pnpm run lint:check && pnpm run format:check && pnpm run test && pnpm run build",
+    "format:check": "bun --bun run --cwd typescript format:check",
+    "hooks:pre-push": "pnpm run inventory:check && pnpm run lint:check && pnpm run format:check && pnpm --filter @weftlabs/sdk run test:unit",
+    "inventory:check": "bun --no-install --preload ./scripts/check-bun.mjs scripts/check-operation-inventory.mjs",
+    "lint:check": "bun --bun run --cwd typescript lint:check",
     "test": "node --test scripts/publish-npm-archives.test.mjs scripts/push-release-refs.test.mjs scripts/check-operation-inventory.test.mjs scripts/workflow-action-pins.test.mjs && pnpm --recursive --if-present run test:unit && pnpm run test:artifacts",
-    "test:artifacts": "pnpm run build && node scripts/test-typescript-quickstarts.mjs && node scripts/test-seller-quickstarts.mjs"
+    "test:artifacts": "pnpm run build && pnpm --filter @weftlabs/sdk run typecheck:consumer && node scripts/test-typescript-quickstarts.mjs && node scripts/test-seller-quickstarts.mjs"
   },
   "devDependencies": {
     "yaml": "^2.9.1"
