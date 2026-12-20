@@ -10,7 +10,7 @@
     "inventory:check": "bun --no-install --preload ./scripts/check-bun.mjs scripts/check-operation-inventory.mjs",
     "lint:check": "bun --bun run --cwd typescript lint:check",
     "test": "node --test scripts/publish-npm-archives.test.mjs scripts/push-release-refs.test.mjs scripts/check-operation-inventory.test.mjs scripts/workflow-action-pins.test.mjs && pnpm --recursive --if-present run test:unit && pnpm run test:artifacts",
-    "test:artifacts": "pnpm run build && node scripts/test-typescript-quickstarts.mjs && node scripts/test-seller-quickstarts.mjs"
+    "test:artifacts": "pnpm run build && pnpm --filter @weftlabs/sdk run typecheck:consumer && node scripts/test-typescript-quickstarts.mjs && node scripts/test-seller-quickstarts.mjs"
   },
   "devDependencies": {
     "yaml": "^2.9.1"

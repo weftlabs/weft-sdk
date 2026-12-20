@@ -1,4 +1,8 @@
-import type { OutgoingHttpHeaders } from "node:http";
+import type {
+  OutgoingHttpHeader,
+  OutgoingHttpHeaders,
+  ServerResponse,
+} from "node:http";
 import {
   HTTPRequestContext,
   PaywallConfig,
@@ -37,7 +41,11 @@ interface ExpressRequest {
   path: string;
   protocol: string;
   headers: Record<string, string | string[] | undefined>;
-  query: Record<string, string | string[] | undefined>;
+  /**
+   * Express's parsed query. The `"extended"` parser (or a custom `query
+   * parser`) can produce nested objects, so values are not only strings.
+   */
+  query: Record<string, unknown>;
   body?: unknown;
   header(name: string): string | string[] | undefined;
 }
@@ -57,13 +65,36 @@ interface ExpressResponse {
   send(body: unknown): ExpressResponse;
   json(body: unknown): ExpressResponse;
   statusCode: number;
-  writeHead: (...args: unknown[]) => ExpressResponse;
-  write: (...args: unknown[]) => boolean;
-  end: (...args: unknown[]) => ExpressResponse;
+  // Node's argument overloads with the local structural return type, so both
+  // a real `ServerResponse` and a narrow test double are assignable.
+  writeHead(
+    statusCode: number,
+    statusMessage?: string,
+    headers?: OutgoingHttpHeaders | OutgoingHttpHeader[],
+  ): ExpressResponse;
+  writeHead(
+    statusCode: number,
+    headers?: OutgoingHttpHeaders | OutgoingHttpHeader[],
+  ): ExpressResponse;
+  write: ServerResponse["write"];
+  end(callback?: () => void): ExpressResponse;
+  end(chunk: unknown, callback?: () => void): ExpressResponse;
+  end(
+    chunk: unknown,
+    encoding: BufferEncoding,
+    callback?: () => void,
+  ): ExpressResponse;
   flushHeaders: () => void;
 }
 
 type ExpressNextFunction = (err?: unknown) => void;
+
+/** The overloaded write methods, seen through their recorded arguments. */
+interface ReplayableResponse {
+  writeHead(...args: unknown[]): ExpressResponse;
+  write(...args: unknown[]): boolean;
+  end(...args: unknown[]): ExpressResponse;
+}
 
 type BufferedCall =
   | ["writeHead", unknown[]]
@@ -170,6 +201,9 @@ class ExpressAdapter implements HTTPAdapter {
     return this.getHeader("User-Agent") || "";
   }
 
+  // Pass-through, as before the `query` type was widened: a nested value
+  // from the "extended" or a custom query parser reaches Core as it is,
+  // even though `HTTPAdapter` declares only strings and string arrays.
   getQueryParams(): Record<string, string | string[]> {
     return this.req.query as Record<string, string | string[]>;
   }
@@ -425,9 +459,13 @@ export function weftPaymentMiddleware(
           beforeHandlerSettlement,
         } = result;
 
-        const originalWriteHead = res.writeHead.bind(res);
-        const originalWrite = res.write.bind(res);
-        const originalEnd = res.end.bind(res);
+        // The interceptors record each call's arguments and replay them
+        // unchanged, so the originals are held with an untyped argument
+        // list. Node checks the arguments when they reach the real method.
+        const replayable: ReplayableResponse = res;
+        const originalWriteHead = replayable.writeHead.bind(res);
+        const originalWrite = replayable.write.bind(res);
+        const originalEnd = replayable.end.bind(res);
         const originalFlushHeaders = res.flushHeaders.bind(res);
         const originalSetHeader = res.setHeader.bind(res);
         const originalRemoveHeader = res.removeHeader.bind(res);
