@@ -1,0 +1,4 @@
+preload = ["../scripts/check-bun.mjs"]
+
+[install]
+auto = "disable"

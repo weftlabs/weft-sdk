@@ -6,6 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 from x402.schemas import PaymentPayload, PaymentRequirements
+from x402.schemas.errors import SettleError
 
 from weft_sdk.facilitator.client import (
     X402_FACILITATOR_URL,
@@ -114,7 +115,12 @@ class _Recorder:
         self.calls: list[dict[str, object]] = []
 
 
-def _server(recorder: _Recorder, settle_status: int = 200) -> tuple[ThreadingHTTPServer, str]:
+def _server(
+    recorder: _Recorder,
+    settle_status: int = 200,
+    reason: str = "temporarily_unavailable",
+    transaction: str = "",
+) -> tuple[ThreadingHTTPServer, str]:
     class Handler(BaseHTTPRequestHandler):
         def _body(self) -> bytes:
             length = int(self.headers.get("Content-Length", "0"))
@@ -150,13 +156,13 @@ def _server(recorder: _Recorder, settle_status: int = 200) -> tuple[ThreadingHTT
             if self.path.endswith("/verify"):
                 self._send(200, {"isValid": True, "payer": "0xpayer"})
                 return
-            if settle_status == 503:
+            if settle_status != 200:
                 self._send(
-                    503,
+                    settle_status,
                     {
                         "success": False,
-                        "errorReason": "temporarily_unavailable",
-                        "transaction": "",
+                        "errorReason": reason,
+                        "transaction": transaction,
                         "network": "eip155:84532",
                     },
                 )
@@ -226,6 +232,40 @@ class TestFacilitatorClient:
                 FacilitatorUnavailableError, match="weft:facilitator-settle-unavailable"
             ):
                 await client.settle(_payload(), _requirements())
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    @pytest.mark.asyncio
+    async def test_same_reason_on_402_is_not_an_outage(self):
+        recorder = _Recorder()
+        server, url = _server(recorder, settle_status=402)
+        try:
+            async with FacilitatorClient(url) as client:
+                # x402 before 2.31 reports non-200 responses as ValueError.
+                with pytest.raises((ValueError, SettleError), match="temporarily_unavailable"):
+                    await client.settle(_payload(), _requirements())
+            assert len(recorder.calls) == 1
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("transaction", ["", "0xpending"])
+    async def test_pending_503_requires_a_transaction(self, transaction):
+        recorder = _Recorder()
+        server, url = _server(recorder, 503, "settlement_pending", transaction)
+        try:
+            async with FacilitatorClient(url) as client:
+                if transaction:
+                    with pytest.raises(SettleError) as exc:
+                        await client.settle(_payload(), _requirements())
+                    assert exc.value.error_reason == "settlement_pending"
+                    assert exc.value.transaction == transaction
+                else:
+                    with pytest.raises(FacilitatorUnavailableError):
+                        await client.settle(_payload(), _requirements())
+            assert len(recorder.calls) == 1
         finally:
             server.shutdown()
             server.server_close()
