@@ -2615,7 +2615,7 @@ components:
         reason:
           type: string
           nullable: true
-          enum: [below_relevance_floor, filter_collapsed_pool, no_catalog_coverage, unsupported_filter_value, index_unavailable]
+          enum: [below_relevance_floor, filter_collapsed_pool, no_catalog_coverage, unsupported_filter_value, index_unavailable, search_disabled]
           description: |
             Machine-readable cause of an empty result set, non-null exactly when
             `match_quality` is `none`. `below_relevance_floor`: candidates ranked
@@ -2629,6 +2629,8 @@ components:
             `filter_collapsed_pool` instead (the bound needs raising, the
             dimension is not unsupported). `index_unavailable`: no active index
             — an operational fault, paired with the `EMPTY_INDEX` warning.
+            `search_disabled`: Weft search is turned off. Every query returns
+            this empty answer with the `SEARCH_DISABLED` warning; do not retry.
         suggestion:
           type: string
           nullable: true

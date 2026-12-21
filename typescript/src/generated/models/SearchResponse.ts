@@ -193,6 +193,8 @@ export interface SearchResponse {
      * `filter_collapsed_pool` instead (the bound needs raising, the
      * dimension is not unsupported). `index_unavailable`: no active index
      * — an operational fault, paired with the `EMPTY_INDEX` warning.
+     * `search_disabled`: Weft search is turned off. Every query returns
+     * this empty answer with the `SEARCH_DISABLED` warning; do not retry.
      *
      * @type {string}
      * @memberof SearchResponse
@@ -292,7 +294,8 @@ export const SearchResponseReasonEnum = {
     FilterCollapsedPool: 'filter_collapsed_pool',
     NoCatalogCoverage: 'no_catalog_coverage',
     UnsupportedFilterValue: 'unsupported_filter_value',
-    IndexUnavailable: 'index_unavailable'
+    IndexUnavailable: 'index_unavailable',
+    SearchDisabled: 'search_disabled'
 } as const;
 export type SearchResponseReasonEnum = typeof SearchResponseReasonEnum[keyof typeof SearchResponseReasonEnum];
 
