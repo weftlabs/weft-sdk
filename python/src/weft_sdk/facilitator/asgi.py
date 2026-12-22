@@ -17,7 +17,11 @@ from urllib.parse import parse_qs
 from x402.http import x402HTTPResourceServer
 from x402.http.constants import SETTLEMENT_OVERRIDES_HEADER
 from x402.http.types import HTTPProcessResult, HTTPRequestContext, HTTPTransportContext
-from x402.schemas.hooks import VerifiedPaymentCancellationReason, VerifiedPaymentCancelOptions
+from x402.schemas.hooks import (
+    PaymentCancellationDispatcher,
+    VerifiedPaymentCancellationReason,
+    VerifiedPaymentCancelOptions,
+)
 from x402.server import x402ResourceServer
 
 from .client import WeftFacilitatorConfig, create_facilitator_client
@@ -337,11 +341,12 @@ class WeftASGIMiddleware:
             result = await self._process(request_context)
         except Exception:
             raise
-        if _result_type(result) == "no-payment-required":
+        if result.type == "no-payment-required":
             await self.app(scope, _replay_receive(body), send)
             return
-        if _result_type(result) == "payment-error":
-            response = _result_field(result, "response")
+        if result.type == "payment-error":
+            # A missing response keeps the legacy fallback: an empty 402.
+            response = result.response
             if response is not None and is_facilitator_unavailable_response(response):
                 status, headers, payload = _unavailable_response()
                 await _send_response(send, status, headers, payload)
@@ -349,12 +354,12 @@ class WeftASGIMiddleware:
             headers, payload = _encode_body(response)
             await _send_response(send, int(getattr(response, "status", 402)), headers, payload)
             return
-        if _result_type(result) != "payment-verified":
+        if result.type != "payment-verified":
             await self.app(scope, _replay_receive(body), send)
             return
         await self._run_paid(scope, body, send, request_context, result)
 
-    async def _process(self, context: HTTPRequestContext) -> Any:
+    async def _process(self, context: HTTPRequestContext) -> HTTPProcessResult:
         candidate = payment_resume_candidate(context)
         resumed = None
         if candidate is not None and self._resume is not None:
@@ -384,12 +389,17 @@ class WeftASGIMiddleware:
         body: bytes,
         send: Send,
         context: HTTPRequestContext,
-        result: Any,
+        result: HTTPProcessResult,
     ) -> None:
-        payload = _result_field(result, "payment_payload", "paymentPayload")
-        requirements = _result_field(result, "payment_requirements", "paymentRequirements")
-        declared = _result_field(result, "declared_extensions", "declaredExtensions")
-        dispatcher = _result_field(result, "cancellation_dispatcher", "cancellationDispatcher")
+        payload = result.payment_payload
+        requirements = result.payment_requirements
+        if payload is None or requirements is None:
+            # Settlement needs both. Stop before the seller's handler runs.
+            raise RuntimeError(
+                "[weft] payment-verified result has no payment payload or requirements"
+            )
+        declared = result.declared_extensions
+        dispatcher = result.cancellation_dispatcher
         status = 500
         response_headers: list[tuple[bytes, bytes]] = []
         chunks: list[bytes] = []
@@ -406,7 +416,7 @@ class WeftASGIMiddleware:
                 if not message.get("more_body", False):
                     complete = True
 
-        before = _result_field(result, "before_handler_settlement", "beforeHandlerSettlement")
+        before = result.before_handler_settlement
         try:
             await self.app(scope, _replay_receive(body), capture)
         except Exception as error:
@@ -576,32 +586,8 @@ def weft_payment_middleware(
     return WeftASGIMiddleware(app, routes, config)
 
 
-def _result_type(result: Any) -> str | None:
-    if isinstance(result, HTTPProcessResult):
-        return result.type
-    if isinstance(result, Mapping):
-        value = result.get("type")
-        return str(value) if value is not None else None
-    value = getattr(result, "type", None)
-    return str(value) if value is not None else None
-
-
-def _result_field(result: Any, *names: str) -> Any:
-    if isinstance(result, Mapping):
-        for name in names:
-            if name in result:
-                return result[name]
-        return None
-    for name in names:
-        if hasattr(result, name):
-            value = getattr(result, name)
-            if value is not None or name == names[-1]:
-                return value
-    return None
-
-
 async def _cancel(
-    dispatcher: Any,
+    dispatcher: PaymentCancellationDispatcher | None,
     reason: VerifiedPaymentCancellationReason,
     error: BaseException | None = None,
     response_status: int | None = None,
