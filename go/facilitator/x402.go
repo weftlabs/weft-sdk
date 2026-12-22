@@ -19,7 +19,9 @@ const (
 	settlementOverrides    = "Settlement-Overrides"
 )
 
-type paymentOption struct {
+// PaymentOption is one payment option for a route: the typed form of a
+// RouteConfig.Accepts entry. Extra is opaque scheme data.
+type PaymentOption struct {
 	Scheme            string
 	Network           string
 	PayTo             string

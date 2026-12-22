@@ -59,7 +59,7 @@ func TestNetHTTPFacilitatorIntegration(t *testing.T) {
 	})
 	middleware, err := PaymentMiddleware([]Route{
 		{Pattern: "GET /v1/search", Config: RouteConfig{
-			Accepts: paymentOption{
+			Accepts: PaymentOption{
 				Scheme:  "exact",
 				Network: network,
 				PayTo:   payTo,
@@ -335,7 +335,7 @@ func TestResumeSkipsVerifyAndStillSettles(t *testing.T) {
 	}))
 	defer facilitator.Close()
 	middleware, err := PaymentMiddleware([]Route{
-		{Pattern: "POST /v1/search", Config: RouteConfig{Accepts: paymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "$0.01"}}},
+		{Pattern: "POST /v1/search", Config: RouteConfig{Accepts: PaymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "$0.01"}}},
 	}, MiddlewareConfig{
 		APIKey:      "wk_live_seller",
 		Facilitator: &Config{URL: facilitator.URL},
@@ -487,7 +487,7 @@ func decodeRequired(t *testing.T, header string) map[string]any {
 func paidMiddleware(t *testing.T, facilitatorURL, apiKey string, keySet bool, handler http.Handler) http.Handler {
 	t.Helper()
 	middleware, err := PaymentMiddleware([]Route{
-		{Pattern: "GET /v1/search", Config: RouteConfig{Accepts: paymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "$0.01"}}},
+		{Pattern: "GET /v1/search", Config: RouteConfig{Accepts: PaymentOption{Scheme: "exact", Network: "eip155:84532", PayTo: "0x1", Price: "$0.01"}}},
 	}, MiddlewareConfig{
 		APIKey:      apiKey,
 		APIKeySet:   keySet,
