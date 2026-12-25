@@ -3,12 +3,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * The README seller snippets and the shipped example files are one source.
+ * The README snippets and the shipped example files are one source.
  *
  * `weft-app` vendors `examples/*.mjs` by digest into the public `/docs` page.
- * If the README could drift from those files, a seller reading the repo and a
- * seller reading weft.network/docs would get different code — the exact
- * failure this test exists to make impossible.
+ * Compare each fenced block with its packed source so readers of both
+ * guides get the same buyer and seller code.
  */
 
 const packageRoot = join(__dirname, "..");
@@ -40,10 +39,10 @@ function readmeBlockFor(readme: string, exampleName: string): string {
   return (fence as RegExpMatchArray)[1];
 }
 
-describe("README seller examples match the shipped example files", () => {
+describe("README examples match the shipped example files", () => {
   const readme = readFileSync(join(packageRoot, "README.md"), "utf8");
 
-  it.each(["charge-api.mjs", "charge-api-hono.mjs"])(
+  it.each(["quickstart.mjs", "charge-api.mjs", "charge-api-hono.mjs"])(
     "%s is reproduced verbatim",
     (exampleName) => {
       const shipped = readFileSync(

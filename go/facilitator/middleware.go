@@ -153,10 +153,8 @@ type MiddlewareConfig struct {
 // Routes are matched in slice order. The first match wins. A duplicate pattern is an error.
 // A configuration error is returned. It is never replaced with the production facilitator.
 //
-//	middleware, err := PaymentMiddleware([]Route{
-//		{Pattern: "/api/*", Config: RouteConfig{Accepts: map[string]any{"scheme": "exact", "price": "$0.01", "payTo": "0x1"}}},
-//		{Pattern: "/api/premium", Config: RouteConfig{Accepts: map[string]any{"scheme": "exact", "price": "$1.00", "payTo": "0x1"}}},
-//	}, MiddlewareConfig{Facilitator: &Config{URL: "https://x402.weft.network"}})
+// Register a Scheme with a ParsePrice function for each accepted scheme and network.
+// Place specific routes before overlapping wildcards.
 func PaymentMiddleware(routes []Route, cfg MiddlewareConfig) (func(http.Handler) http.Handler, error) {
 	declaration := declarationMap(cfg)
 	applied := applyRoutesInOrder(routes, declaration)
