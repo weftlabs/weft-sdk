@@ -19,6 +19,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
 
+const honoMajor = process.argv[2] ?? "4";
+if (!["4", "5"].includes(honoMajor)) {
+  throw new Error("Expected Hono major version 4 or 5");
+}
+console.log(`Testing packed seller examples with Hono ${honoMajor}...`);
+
 const packageDirectory = new URL("../typescript/", import.meta.url);
 const temporaryDirectory = await mkdtemp(join(tmpdir(), "weft-sdk-seller-"));
 
@@ -250,7 +256,7 @@ try {
       "--ignore-scripts",
       `file:${archive}`,
       "express",
-      "hono@4",
+      `hono@${honoMajor}`,
       "@x402/evm",
     ],
     { cwd: temporaryDirectory },
@@ -469,7 +475,7 @@ try {
   }
 
   console.log(
-    "Packed seller examples passed: Express and Hono both challenged an " +
+    `Packed seller examples passed: Express and Hono ${honoMajor} both challenged an ` +
       "unpaid caller, admitted a paid retry, settled with the seller key, " +
       "and preserved structured facilitator 503s.",
   );

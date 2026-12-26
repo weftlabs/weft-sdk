@@ -48,7 +48,7 @@
     }
   },
   "scripts": {
-    "build": "pnpm run typecheck && tsup",
+    "build": "pnpm run typecheck && tsup && tsc --ignoreConfig --strict --noEmit --target ES2022 --module NodeNext --types node tests/consumer-types/hono.mts",
     "typecheck": "tsc --noEmit",
     "typecheck:consumer": "tsc -p tests/consumer-types",
     "test": "vitest run",
