@@ -205,7 +205,7 @@ func refuseRoutePaymentFlows(routes []compiledRoute, schemes []Scheme) error {
 	return nil
 }
 
-func refuseOptionPaymentFlow(pattern string, option paymentOption, schemes []Scheme) error {
+func refuseOptionPaymentFlow(pattern string, option PaymentOption, schemes []Scheme) error {
 	if option.Extra == nil {
 		return nil
 	}
