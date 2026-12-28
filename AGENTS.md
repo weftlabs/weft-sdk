@@ -21,7 +21,7 @@ scripts/test-sdk.sh                             # Verify generated SDK outputs e
 node scripts/check-operation-inventory.mjs      # Fail when an OpenAPI operation is unclassified
 mise exec -- pnpm install --frozen-lockfile     # Install TypeScript workspace
 mise exec -- pnpm run check                     # SDK tests, artifacts, lint, format, build
-cd python && pip install -e . pytest pytest-asyncio ruff mypy && pytest
+cd python && pip install -e . pytest pytest-asyncio ruff mypy starlette && pytest
 cd python && ruff check . && mypy src           # Python lint + typecheck
 cd ruby && bundle install && bundle exec rake test
 cd go && go test ./...                          # Go tests
